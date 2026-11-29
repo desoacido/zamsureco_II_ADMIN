@@ -401,10 +401,9 @@
       return m;
     }
 
+    // All poles use one blue. Energized, full and off are shown by the check, ! and x badges.
     function poleColor(p) {
-      if (!p.is_energized) return '#9CA3AF';
-      if ((p.available_slots ?? 0) === 0) return '#A33B34';
-      return '#3F7857';
+      return '#1A2B9E';
     }
 
     function initMap() {
