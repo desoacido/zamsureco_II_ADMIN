@@ -613,12 +613,18 @@
     if (session) {
       const res = await client
         .from("admins")
-        .select("full_name, role")
+        .select("full_name, role, must_change_password")
         .eq("user_id", session.user.id)
         .maybeSingle();
       row = res.data;
     }
     const role = row && row.role;
+
+    // Staff with a temporary password must set their own password first
+    if (row && row.must_change_password && currentPage !== "admin_change_password.html") {
+      window.location.replace("admin_change_password.html");
+      return;
+    }
 
     // Show who is signed in, and their department, at the bottom of the sidebar
     const ROLE_NAMES = { admin: "Admin", cdmr: "CDMR", billing: "Billing", technical: "Technical", isd: "ISD" };
@@ -647,7 +653,7 @@
     const userBox = document.getElementById("sbUser");
     if (userBox && session) {
       userBox.querySelector(".sb-user-name").textContent = (row && row.full_name) || session.user.email;
-      userBox.querySelector(".sb-user-role").textContent = role ? (ROLE_NAMES[role] || role) : "No role yet";
+      userBox.querySelector(".sb-user-role").textContent = role ? ((ROLE_NAMES[role] || role) + " Staff") : "No role yet";
       userBox.style.display = "";
     }
 
