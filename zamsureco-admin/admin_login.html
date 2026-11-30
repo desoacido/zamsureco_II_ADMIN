@@ -175,8 +175,9 @@
     // Auto-redirect only if already logged in AND listed in admins
     (async () => {
       const { data: { session } } = await _supabase.auth.getSession();
-      if (session && await isAdmin(session.user.id)) {
-        window.location.href = HOME_PAGE;
+      if (session) {
+        const row = await isAdmin(session.user.id);
+        if (row) window.location.href = row.must_change_password ? 'admin_change_password.html' : HOME_PAGE;
       }
     })();
 
@@ -184,10 +185,10 @@
     async function isAdmin(userId) {
       const { data, error } = await _supabase
         .from('admins')
-        .select('user_id')
+        .select('user_id, must_change_password')
         .eq('user_id', userId)
         .maybeSingle();
-      return !error && !!data;
+      return (!error && data) ? data : null;
     }
 
     loginForm.addEventListener('submit', async (e) => {
@@ -216,7 +217,8 @@
       }
 
       // Walang access kung wala sa admins table
-      if (!(await isAdmin(data.user.id))) {
+      const adminRow = await isAdmin(data.user.id);
+      if (!adminRow) {
         await _supabase.auth.signOut();
         loginBtn.disabled = false;
         loginBtn.textContent = 'Sign In';
@@ -224,7 +226,7 @@
         return;
       }
 
-      window.location.href = HOME_PAGE;
+      window.location.href = adminRow.must_change_password ? 'admin_change_password.html' : HOME_PAGE;
     });
 
   </script>
