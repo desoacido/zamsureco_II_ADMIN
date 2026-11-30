@@ -604,6 +604,15 @@
     }
 
     function isActive(a) { return !FINISHED.includes(a.status || 'Pending'); }
+    function isFlaggedApp(a) { return !!a.is_flagged || (!!a.nearby_ongoing && a.nearby_ongoing.length > 0); }
+    // Distance in meters between two applications' pinned locations
+    function distanceM(a, b) {
+      if (a.latitude == null || a.longitude == null || b.latitude == null || b.longitude == null) return Infinity;
+      const R = 6371000, toRad = d => d * Math.PI / 180;
+      const dLat = toRad(b.latitude - a.latitude), dLng = toRad(b.longitude - a.longitude);
+      const h = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(a.latitude)) * Math.cos(toRad(b.latitude)) * Math.sin(dLng / 2) ** 2;
+      return 2 * R * Math.asin(Math.sqrt(h));
+    }
 
     function confirmDialog({ title, message, okText = 'OK', tone = 'primary' }) {
       return new Promise(resolve => {
@@ -667,6 +676,11 @@
       }
 
       applications = data || [];
+      // Flag an ongoing application that has another ongoing application within 20 meters, or from the same account
+      applications.forEach(a => {
+        a.nearby_ongoing = applications.filter(b => b.id !== a.id && isActive(a) && isActive(b) &&
+          (distanceM(a, b) <= 20 || (a.user_id && a.user_id === b.user_id)));
+      });
 
       // Count received papers per application so the list can show "Schedule inspection"
       const { data: reqs } = await _supabase.from('application_requirements').select('application_id, is_received');
@@ -685,7 +699,7 @@
     function matchesFilter(a, filter) {
       if (filter === 'all') return true;
       if (filter === 'active') return isActive(a);
-      if (filter === 'flagged') return a.is_flagged && isActive(a);
+      if (filter === 'flagged') return isFlaggedApp(a) && isActive(a);
       return a.status === filter;
     }
 
@@ -776,7 +790,7 @@
       tbody.innerHTML = rows.map(a => {
         const elig = a.eligibility_status || '—';
         const eligColor = elig.startsWith('Eligible') ? 'text-ok-600' : (elig.startsWith('Requires') ? 'text-copper-500' : 'text-ink-700');
-        const flagged = a.is_flagged ? `<span class="badge ml-2" style="background:#F2E1DF;color:#A33B34">FLAGGED</span>` : '';
+        const flagged = isFlaggedApp(a) ? `<span class="badge ml-2" style="background:#F2E1DF;color:#A33B34">FLAGGED</span>` : '';
         const poleInfo = a.nearest_pole
           ? `<div class="text-xs text-ink-700/70 num">${escapeHtml(a.nearest_pole)} · ${Number(a.distance || 0).toFixed(1)} m</div>`
           : '';
@@ -1046,20 +1060,8 @@
           return actionCard('Record the service invoice', `
             <p class="text-sm text-ink-800 mb-3">Enter the invoice number from the service invoice the cashier issued after payment. This invoice serves as the receipt.</p>
             <label class="text-xs font-medium text-ink-700">Service invoice number</label>
-            <input
-  id="orNumber"
-  type="text"
-  inputmode="numeric"
-  maxlength="7"
-  autocomplete="off"
-  class="field mt-1 num"
-  placeholder="0617320"
-  value="${escapeHtml(app.or_number || '')}"
-  oninput="this.value=this.value.replace(/[^0-9]/g,'').slice(0,7);const h=document.getElementById('orHint');h.textContent='Use exactly 7 digits, for example: 0617320';h.classList.toggle('hidden',this.value===''||/^[0-9]{7}$/.test(this.value));"
->
-<p id="orHint" class="hidden text-xs text-red-600 mt-1">
-  Use exactly 7 digits, for example: 0617320
-</p>
+            <input id="orNumber" type="text" inputmode="numeric" class="field mt-1 num" placeholder="Invoice number" value="${escapeHtml(app.or_number || '')}" onkeydown="if(event.key.length===1&&!event.ctrlKey&&!event.metaKey&&!/[0-9]/.test(event.key)){event.preventDefault();const h=document.getElementById('orHint');h.textContent='Numbers only. Follow the format.';h.classList.remove('hidden');}" oninput="this.value=this.value.replace(/[^0-9]/g,'');const h=document.getElementById('orHint');h.textContent='7 digits only. Follow the format.';h.classList.toggle('hidden', this.value==='' || /^[0-9]{7}$/.test(this.value));">
+            <p id="orHint" class="hidden text-xs text-red-600 mt-1">7 digits only. Follow the format.</p>
             <label class="text-xs font-medium text-ink-700 block mt-3">Date on the invoice</label>
             <input id="orDate" type="date" class="field mt-1" max="${new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10)}" value="${app.paid_at ? new Date(new Date(app.paid_at).getTime() + 8 * 3600000).toISOString().slice(0, 10) : new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10)}">
             <button class="btn-ok mt-3" onclick="actMarkPaid()">Save invoice number</button>`);
@@ -1256,9 +1258,10 @@
             <div class="flex items-center gap-2 flex-wrap">
               <h2 class="text-lg font-semibold text-ink-900">${escapeHtml(app.consumer_name || 'N/A')}</h2>
               ${statusBadge(status)}
-              ${app.is_flagged ? `<span class="badge" style="background:#F2E1DF;color:#A33B34">FLAGGED · possible duplicate</span>` : ''}
+              ${isFlaggedApp(app) ? `<span class="badge" style="background:#F2E1DF;color:#A33B34">FLAGGED · ${app.nearby_ongoing && app.nearby_ongoing.length ? 'ongoing application within 20 m' : 'needs review'}</span>` : ''}
             </div>
             <p class="text-xs text-ink-700 mt-1 num">${escapeHtml(app.contact_number || '—')} · Applied ${escapeHtml(fmtDate(app.created_at))}</p>
+            ${app.nearby_ongoing && app.nearby_ongoing.length ? `<p class="text-xs text-danger-600 mt-1">Related ongoing application: ${app.nearby_ongoing.map(d => escapeHtml(d.consumer_name || 'N/A') + ' (' + escapeHtml(d.application_type || '') + ', ' + escapeHtml(d.status || '') + ')').join('; ')}</p>` : ''}
             ${!FINISHED.includes(status) ? `
             <button onclick="document.getElementById('nextStepCard')?.scrollIntoView({behavior:'smooth', block:'start'})"
               class="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-copper-500 bg-copper-100 px-2.5 py-1 rounded-full hover:opacity-80">
