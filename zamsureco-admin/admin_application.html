@@ -1046,7 +1046,8 @@
           return actionCard('Record the service invoice', `
             <p class="text-sm text-ink-800 mb-3">Enter the invoice number from the service invoice the cashier issued after payment. This invoice serves as the receipt.</p>
             <label class="text-xs font-medium text-ink-700">Service invoice number</label>
-            <input id="orNumber" type="text" inputmode="numeric" maxlength="7" pattern="[0-9]{7}" oninput="this.value=this.value.replace(/[^0-9]/g,'').slice(0,7)" class="field mt-1 num" placeholder="7 digits, e.g. 0012345" value="${escapeHtml(app.or_number || '')}">
+            <input id="orNumber" type="text" inputmode="numeric" class="field mt-1 num" placeholder="Invoice number" value="${escapeHtml(app.or_number || '')}" oninput="const h=document.getElementById('orHint');h.classList.toggle('hidden', this.value==='' || /^[0-9]{7}$/.test(this.value));">
+            <p id="orHint" class="hidden text-xs text-red-600 mt-1">7 digits only. Follow the format.</p>
             <label class="text-xs font-medium text-ink-700 block mt-3">Date on the invoice</label>
             <input id="orDate" type="date" class="field mt-1" max="${new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10)}" value="${app.paid_at ? new Date(new Date(app.paid_at).getTime() + 8 * 3600000).toISOString().slice(0, 10) : new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10)}">
             <button class="btn-ok mt-3" onclick="actMarkPaid()">Save invoice number</button>`);
@@ -1531,7 +1532,7 @@
       const or = val('orNumber');
       const orDate = val('orDate');
       if (!or) { toast('Please enter the invoice number.', false); return; }
-      if (!/^[0-9]{7}$/.test(or)) { toast('The invoice number must be exactly 7 digits.', false); return; }
+      if (!/^[0-9]{7}$/.test(or)) { toast('7 digits only. Follow the format.', false); return; }
       if (!orDate) { toast('Please enter the date on the invoice.', false); return; }
       const today = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
       if (orDate > today) { toast('The invoice date cannot be in the future.', false); return; }
