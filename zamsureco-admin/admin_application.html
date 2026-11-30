@@ -263,7 +263,6 @@
       <div class="flex items-center gap-4">
         <span class="hidden sm:inline-flex items-center gap-2">
           <span class="h-2.5 w-2.5 rounded-full bg-ok-600 pulse-dot"></span>
-          <span class="text-xs bg-paper-50 text-ink-700 px-3 py-1.5 rounded-full font-medium border border-line num">Ipil Grid Connected</span>
         </span>
         <span class="h-4 w-px bg-line hidden sm:inline-block"></span>
         <span id="adminEmail" class="hidden sm:inline text-sm font-medium text-ink-700"></span>
@@ -372,7 +371,7 @@
       { status: 'PMES Completed',         label: 'PMES done' },
       { status: 'Submission Scheduled',   label: 'Papers' },
       { status: 'For Inspection',         label: 'Inspection' },
-      { status: 'For Payment',            label: 'OR recording' },
+      { status: 'For Payment',            label: 'Receipt recording' },
       { status: 'Paid',                   label: 'Paid' },
       { status: 'Installation Scheduled', label: 'Installation' },
       { status: 'Energized',              label: 'Energized' },
@@ -395,7 +394,7 @@
     const TRANSFER_STEPS = [
       { status: 'Pending',            label: 'Requested' },
       { status: 'For Inspection',     label: 'Inspection' },
-      { status: 'For Payment',        label: 'OR recording' },
+      { status: 'For Payment',        label: 'Receipt recording' },
       { status: 'Paid',               label: 'Paid' },
       { status: 'Transfer Scheduled', label: 'Scheduled' },
       { status: 'Transferred',        label: 'Transferred' },
@@ -404,7 +403,7 @@
       'Pending':            'Check papers & schedule inspection',
       'For Inspection':     'Record inspection result',
       'Inspection Failed':  'Re-inspect or reject',
-      'For Payment':        'Record OR',
+      'For Payment':        'Record invoice',
       'Paid':               'Schedule the transfer',
       'Transfer Scheduled': 'Mark as transferred',
       'Transferred':        'Completed',
@@ -430,7 +429,7 @@
       'Submission Scheduled':   'Check received papers',
       'For Inspection':         'Record inspection result',
       'Inspection Failed':      'Re-inspect or reject',
-      'For Payment':            'Record OR',
+      'For Payment':            'Record invoice',
       'Paid':                   'Schedule installation',
       'Installation Scheduled': 'Energize & give account no.',
       'Energized':              'Completed',
@@ -1044,13 +1043,13 @@
             <p class="text-xs text-ink-700/70 mt-2">When passed, one service slot on ${escapeHtml(app.nearest_pole || 'the nearest pole')} is reserved.</p>`);
 
         case 'For Payment':
-          return actionCard('Record the official receipt (OR)', `
-            <p class="text-sm text-ink-800 mb-3">Enter the OR number from the applicant's receipt issued by the cashier.</p>
-            <label class="text-xs font-medium text-ink-700">Official receipt (OR) number</label>
-            <input id="orNumber" type="text" class="field mt-1 num" placeholder="e.g. 0012345" value="${escapeHtml(app.or_number || '')}">
-            <label class="text-xs font-medium text-ink-700 block mt-3">Date on the receipt</label>
+          return actionCard('Record the service invoice', `
+            <p class="text-sm text-ink-800 mb-3">Enter the invoice number from the service invoice the cashier issued after payment. This invoice serves as the receipt.</p>
+            <label class="text-xs font-medium text-ink-700">Service invoice number</label>
+            <input id="orNumber" type="text" inputmode="numeric" maxlength="7" pattern="[0-9]{7}" oninput="this.value=this.value.replace(/[^0-9]/g,'').slice(0,7)" class="field mt-1 num" placeholder="7 digits, e.g. 0012345" value="${escapeHtml(app.or_number || '')}">
+            <label class="text-xs font-medium text-ink-700 block mt-3">Date on the invoice</label>
             <input id="orDate" type="date" class="field mt-1" max="${new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10)}" value="${app.paid_at ? new Date(new Date(app.paid_at).getTime() + 8 * 3600000).toISOString().slice(0, 10) : new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10)}">
-            <button class="btn-ok mt-3" onclick="actMarkPaid()">Save OR number</button>`);
+            <button class="btn-ok mt-3" onclick="actMarkPaid()">Save invoice number</button>`);
 
         case 'Paid':
           return actionCard('Schedule the installation', `
@@ -1232,7 +1231,7 @@
         ['PMES', app.pmes_schedule ? `${fmtDate(app.pmes_schedule)}${app.pmes_venue ? ' · ' + app.pmes_venue : ''}${app.pmes_attended ? ' · attended' : ''}` : ''],
         ['Paper submission', fmtDate(app.submission_schedule)],
         ['Inspection', app.inspection_schedule ? `${fmtDate(app.inspection_schedule)}${app.inspector_name ? ' · ' + app.inspector_name : ''}` : ''],
-        ['Official receipt', app.or_number ? `OR ${app.or_number}${app.paid_at ? ' · ' + fmtDate(app.paid_at) : ''}` : ''],
+        ['Service invoice', app.or_number ? `Invoice ${app.or_number}${app.paid_at ? ' · ' + fmtDate(app.paid_at) : ''}` : ''],
         ['Installation', fmtDate(app.installation_schedule)],
         ['Reconnection', app.reconnection_schedule ? `${fmtDate(app.reconnection_schedule)}${app.assigned_crew ? ' · ' + app.assigned_crew : ''}` : ''],
         ['Transfer', app.transfer_schedule ? `${fmtDate(app.transfer_schedule)}${app.assigned_crew ? ' · ' + app.assigned_crew : ''}` : ''],
@@ -1383,7 +1382,7 @@
       'Submission Scheduled':   ['Papers submission', 'Your submission schedule has been set. Bring your requirements to the office.'],
       'For Inspection':         ['For inspection', 'Your application is now for inspection.'],
       'Inspection Failed':      ['Inspection failed', 'Your inspection did not pass. Check the engineer remarks in your application.'],
-      'For Payment':            ['For payment', 'Please pay at the cashier, then proceed to the CDMR office for OR recording. Keep your official receipt.'],
+      'For Payment':            ['For payment', 'Please pay at the cashier and keep the service invoice as your receipt. The CDMR office will record it next.'],
       'Paid':                   ['Payment received', 'Your payment has been recorded.'],
       'Installation Scheduled': ['Installation scheduled', 'Your installation schedule has been set.'],
       'Energized':              ['Energized', 'Your connection is now energized. Welcome to ZAMSURECO II!'],
@@ -1531,22 +1530,23 @@
     async function actMarkPaid() {
       const or = val('orNumber');
       const orDate = val('orDate');
-      if (!or) { toast('Please enter the OR number.', false); return; }
-      if (!orDate) { toast('Please enter the date on the receipt.', false); return; }
+      if (!or) { toast('Please enter the invoice number.', false); return; }
+      if (!/^[0-9]{7}$/.test(or)) { toast('The invoice number must be exactly 7 digits.', false); return; }
+      if (!orDate) { toast('Please enter the date on the invoice.', false); return; }
       const today = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
-      if (orDate > today) { toast('The receipt date cannot be in the future.', false); return; }
+      if (orDate > today) { toast('The invoice date cannot be in the future.', false); return; }
       // The receipt cannot be older than the day the inspection passed (Manila date).
       // Older records without passed_at skip this check.
       if (current.passed_at) {
         const passDay = new Date(new Date(current.passed_at).getTime() + 8 * 3600000).toISOString().slice(0, 10);
-        if (orDate < passDay) { toast(`The receipt date cannot be earlier than the day the inspection passed (${passDay}).`, false); return; }
+        if (orDate < passDay) { toast(`The invoice date cannot be earlier than the day the inspection passed (${passDay}).`, false); return; }
       }
       // One OR number can only be used once
       const { data: dup } = await _supabase.from('service_applications')
         .select('id').eq('or_number', or).neq('id', current.id).limit(1);
-      if (dup && dup.length) { toast(`OR number ${or} is already recorded for another application.`, false); return; }
+      if (dup && dup.length) { toast(`Invoice number ${or} is already recorded for another application.`, false); return; }
       updateApp({ or_number: or, paid_at: new Date(orDate + 'T12:00:00+08:00').toISOString(), status: 'Paid' },
-        isTransfer(current) ? 'OR number saved. You can now schedule the transfer.' : 'OR number saved. You can now schedule the installation.');
+        isTransfer(current) ? 'Invoice number saved. You can now schedule the transfer.' : 'Invoice number saved. You can now schedule the installation.');
     }
     function actSetInstallation() {
       const date = val('instDate');
