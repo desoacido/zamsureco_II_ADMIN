@@ -143,7 +143,7 @@
         </div>
         <div class="brand-text">
           <div class="brand-title">ZAMSURECO II</div>
-          <div class="brand-sub">Admin Panel</div>
+          <div class="brand-sub">Admin Department</div>
         </div>
       </div>
 
@@ -622,6 +622,28 @@
 
     // Show who is signed in, and their department, at the bottom of the sidebar
     const ROLE_NAMES = { admin: "Admin", cdmr: "CDMR", billing: "Billing", technical: "Technical", isd: "ISD" };
+    // Department icon in the logo badge (Admin keeps the ZAMSURECO bolt)
+    const DEPT_ICONS = {
+      technical: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-7.9 7.9l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9a6 6 0 0 1 7.9-7.9l-3.8 3.8z"/>',
+      cdmr: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 2h6v4H9z"/><path d="M9 12h6M9 16h4"/>',
+      billing: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/>',
+      isd: '<path d="M3 11l18-5v12L3 13v-2z"/><path d="M11 13v6a2 2 0 002 2h1"/>',
+    };
+    const markEl = document.querySelector(".brand-mark");
+    if (markEl && role && DEPT_ICONS[role]) {
+      markEl.setAttribute("viewBox", "0 0 24 24");
+      markEl.setAttribute("fill", "none");
+      markEl.setAttribute("stroke", "#F7E21A");
+      markEl.setAttribute("stroke-width", "1.8");
+      markEl.setAttribute("stroke-linecap", "round");
+      markEl.setAttribute("stroke-linejoin", "round");
+      markEl.innerHTML = DEPT_ICONS[role];
+    }
+
+    // The subtitle under the logo follows the department, e.g. "CDMR Department"
+    const brandSub = document.querySelector(".brand-sub");
+    if (brandSub && role) brandSub.textContent = (ROLE_NAMES[role] || role) + " Department";
+
     const userBox = document.getElementById("sbUser");
     if (userBox && session) {
       userBox.querySelector(".sb-user-name").textContent = (row && row.full_name) || session.user.email;
