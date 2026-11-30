@@ -94,11 +94,23 @@
           <div class="space-y-4">
             <div>
               <label class="block text-xs font-medium text-navy-700 mb-1.5">Title</label>
-              <input type="text" id="title" placeholder="e.g. Scheduled Power Interruption" required class="w-full px-4 py-2.5 bg-paper-50 border border-line rounded text-sm focus:outline-none focus:ring-2 focus:ring-navy-800 transition">
+              <select id="titleSelect" required class="w-full px-4 py-2.5 bg-paper-50 border border-line rounded text-sm focus:outline-none focus:ring-2 focus:ring-navy-800 transition"></select>
+              <input type="text" id="titleOther" placeholder="Type the title" class="hidden mt-2 w-full px-4 py-2.5 bg-paper-50 border border-line rounded text-sm focus:outline-none focus:ring-2 focus:ring-navy-800 transition">
             </div>
             <div>
               <label class="block text-xs font-medium text-navy-700 mb-1.5">Category</label>
-              <input type="text" id="category" value="DISTRIBUTION LINE UPDATE" required class="w-full px-4 py-2.5 bg-paper-50 border border-line rounded text-sm focus:outline-none focus:ring-2 focus:ring-navy-800 transition">
+              <select id="categorySelect" required class="w-full px-4 py-2.5 bg-paper-50 border border-line rounded text-sm focus:outline-none focus:ring-2 focus:ring-navy-800 transition">
+                <option value="DISTRIBUTION LINE UPDATE" selected>Distribution Line Update</option>
+                <option value="POWER INTERRUPTION">Power Interruption</option>
+                <option value="SCHEDULED MAINTENANCE">Scheduled Maintenance</option>
+                <option value="GRID RESTORATION">Grid Restoration</option>
+                <option value="SERVICE ADVISORY">Service Advisory</option>
+                <option value="BILLING NOTICE">Billing Notice</option>
+                <option value="SAFETY ADVISORY">Safety Advisory</option>
+                <option value="GENERAL ANNOUNCEMENT">General Announcement</option>
+                <option value="OTHER">Other (type your own)</option>
+              </select>
+              <input type="text" id="categoryOther" placeholder="Type the category" class="hidden mt-2 w-full px-4 py-2.5 bg-paper-50 border border-line rounded text-sm focus:outline-none focus:ring-2 focus:ring-navy-800 transition">
             </div>
             <div>
               <label class="block text-xs font-medium text-navy-700 mb-1.5">Content</label>
@@ -439,10 +451,41 @@
       msg.textContent = text;
     }
 
+    // Title choices depend on the category picked
+    const TITLE_OPTIONS = {"DISTRIBUTION LINE UPDATE": ["Line Upgrade", "Pole Replacement", "Line Repair"], "POWER INTERRUPTION": ["Scheduled Power Interruption", "Unscheduled Power Interruption"], "SCHEDULED MAINTENANCE": ["Line Maintenance", "Substation Maintenance", "Equipment Testing"], "GRID RESTORATION": ["Power Restored", "Restoration in Progress"], "SERVICE ADVISORY": ["Service Schedule Change", "Office Advisory"], "BILLING NOTICE": ["Billing Schedule Update", "Payment Advisory"], "SAFETY ADVISORY": ["Safety Warning", "Storm Precaution"], "GENERAL ANNOUNCEMENT": ["General Advisory", "Notice to Members"]};
+    function populateTitles(cat) {
+      const list = (TITLE_OPTIONS[cat] || []).concat(['OTHER']);
+      const sel = document.getElementById('titleSelect');
+      sel.innerHTML = list.map(t => `<option value="${t}">${t === 'OTHER' ? 'Other (type your own)' : t}</option>`).join('');
+      document.getElementById('titleOther').classList.add('hidden');
+      document.getElementById('titleOther').value = '';
+    }
+    populateTitles(document.getElementById('categorySelect').value);
+
+    document.getElementById('titleSelect').addEventListener('change', (e) => {
+      const other = document.getElementById('titleOther');
+      other.classList.toggle('hidden', e.target.value !== 'OTHER');
+      if (e.target.value === 'OTHER') other.focus();
+    });
+
+    // Show the free-text box only when Other is picked
+    document.getElementById('categorySelect').addEventListener('change', (e) => {
+      const other = document.getElementById('categoryOther');
+      other.classList.toggle('hidden', e.target.value !== 'OTHER');
+      if (e.target.value === 'OTHER') other.focus();
+      populateTitles(e.target.value === 'OTHER' ? '' : e.target.value);
+    });
+
     document.getElementById('announcementForm').addEventListener('submit', async (e) => {
       e.preventDefault();
-      const title = document.getElementById('title').value;
-      const category = document.getElementById('category').value;
+      const title = document.getElementById('titleSelect').value === 'OTHER'
+        ? document.getElementById('titleOther').value.trim()
+        : document.getElementById('titleSelect').value;
+      if (!title) { showMsg('Please type the title.', false); return; }
+      const category = document.getElementById('categorySelect').value === 'OTHER'
+        ? document.getElementById('categoryOther').value.trim().toUpperCase()
+        : document.getElementById('categorySelect').value;
+      if (!category) { showMsg('Please type the category.', false); return; }
       const content = document.getElementById('content').value;
       const startVal = document.getElementById('startTime').value;
       const endVal = document.getElementById('endTime').value;
@@ -505,7 +548,9 @@
       } else {
         showMsg('Announcement published successfully!', true);
         document.getElementById('announcementForm').reset();
-        document.getElementById('category').value = 'DISTRIBUTION LINE UPDATE';
+        document.getElementById('categorySelect').value = 'DISTRIBUTION LINE UPDATE';
+        document.getElementById('categoryOther').classList.add('hidden');
+        populateTitles('DISTRIBUTION LINE UPDATE');
         selectedPoles.clear();
         refreshSelection();
         preloadCount();
