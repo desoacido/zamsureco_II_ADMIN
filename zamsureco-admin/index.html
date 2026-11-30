@@ -78,16 +78,13 @@
   </div>
 
   <!-- RIGHT HALF: White Image Container -->
-  <div class="bg-white min-h-[50vh] lg:min-h-screen flex items-center justify-center p-8 lg:p-16 relative">
-    
-    <!-- Replace the src attribute below with your own image path -->
-    <img 
-      src="wallpaper.jpg" 
-      alt="ZAMSURECO II Operations" 
-      class="w-full h-full max-h-[80vh] object-cover rounded-2xl"
-    />
-
-  </div>
+  <div class="relative min-h-[50vh] overflow-hidden bg-white lg:min-h-screen">
+  <img
+    src="wallpaper.jpg"
+    alt="ZAMSURECO II Operations"
+    class="absolute inset-0 h-full w-full object-cover"
+  />
+</div>
 
 </body>
 </html>
