@@ -597,23 +597,33 @@
   async function applyRoleMenu() {
     let client = window.supabaseClient || window._supabase || null;
     try { if (!client && typeof _supabase !== "undefined") client = _supabase; } catch (e) {}
-    if (!client) return;
+    // Client not ready yet: try again shortly (up to about 6 seconds)
+    if (!client) {
+      applyRoleMenu.tries = (applyRoleMenu.tries || 0) + 1;
+      if (applyRoleMenu.tries < 20) setTimeout(applyRoleMenu, 300);
+      return;
+    }
 
     const { data: sessionData } = await client.auth.getSession();
     const session = sessionData && sessionData.session;
-    if (!session) return;
 
-    const { data: row } = await client
-      .from("admins")
-      .select("full_name, role")
-      .eq("user_id", session.user.id)
-      .maybeSingle();
+    // No session or no role yet: role stays empty, so every role-only menu item is hidden
+    // (fail closed). Before, the menu returned early and showed everything.
+    let row = null;
+    if (session) {
+      const res = await client
+        .from("admins")
+        .select("full_name, role")
+        .eq("user_id", session.user.id)
+        .maybeSingle();
+      row = res.data;
+    }
     const role = row && row.role;
 
     // Show who is signed in, and their department, at the bottom of the sidebar
     const ROLE_NAMES = { admin: "Admin", cdmr: "CDMR", billing: "Billing", technical: "Technical", isd: "ISD" };
     const userBox = document.getElementById("sbUser");
-    if (userBox) {
+    if (userBox && session) {
       userBox.querySelector(".sb-user-name").textContent = (row && row.full_name) || session.user.email;
       userBox.querySelector(".sb-user-role").textContent = role ? (ROLE_NAMES[role] || role) : "No role yet";
       userBox.style.display = "";
