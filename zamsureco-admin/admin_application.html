@@ -1291,10 +1291,6 @@
                 ${scheduleRows.map(r => `<div class="flex gap-3"><dt class="w-36 text-ink-700 text-xs pt-0.5">${r[0]}</dt><dd class="flex-1 num text-xs text-ink-900">${escapeHtml(r[1])}</dd></div>`).join('')}
               </dl>`) : ''}
 
-            ${foldPanel('panelNote', `Note to applicant${app.remarks && status !== 'Rejected' ? ' <span class="text-ok-600 font-normal">· 1 note</span>' : ''}`, `
-              <p class="text-xs text-ink-700/70 mb-2">Shown in the applicant's Track tab (e.g. "Bring the original land title").</p>
-              <textarea id="remarksInput" rows="2" class="field">${escapeHtml(status === 'Rejected' ? '' : (app.remarks || ''))}</textarea>
-              <button class="btn-ghost mt-2" onclick="actSaveRemarks()">Save note</button>`)}
 
             ${!FINISHED.includes(status) ? foldPanel('panelReject', '<span class="text-danger-600">Reject application</span>', `
               <p class="text-xs text-ink-700 mb-2">The reason is shown to the applicant. ${app.slot_reserved ? 'The reserved pole slot will be returned.' : ''}</p>
