@@ -8,61 +8,58 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
   .card { background:#fff; border:1px solid #DFE3EE; border-radius:12px; }
-  .btn { background:#0D2E63; color:#fff; font-weight:600; border-radius:8px; padding:9px 16px; font-size:14px; transition:background .15s; cursor:pointer; }
+  .btn { background:#0D2E63; color:#fff; font-weight:600; border-radius:8px; padding:9px 16px; font-size:14px; transition:background .15s; }
   .btn:hover { background:#153a7a; }
   .btn:disabled { opacity:.6; cursor:default; }
-  .btn-outline { background:#fff; color:#0D2E63; border:1px solid #DFE3EE; font-weight:600; border-radius:8px; padding:9px 16px; font-size:14px; cursor:pointer; }
+  .btn-outline { background:#fff; color:#0D2E63; border:1px solid #DFE3EE; font-weight:600; border-radius:8px; padding:9px 16px; font-size:14px; }
   .btn-outline:hover { background:#F5F6FA; }
+  .btn-ghost { background:#fff; color:#A33B34; border:1px solid #E7C4C2; border-radius:8px; padding:8px 12px; font-size:13px; font-weight:600; }
+  .btn-ghost:hover { background:#FCE8EA; }
+  .btn-ghost:disabled { opacity:.4; cursor:default; }
   .field { width:100%; border:1px solid #DFE3EE; border-radius:8px; padding:9px 12px; font-size:14px; background:#FBFCFE; }
   .field:focus { outline:none; border-color:#153a7a; box-shadow:0 0 0 3px rgba(21,58,122,.12); background:#fff; }
   .lbl { font-size:12px; font-weight:600; color:#0D2E63; text-transform:uppercase; letter-spacing:.5px; display:block; margin-bottom:6px; }
   .msg { padding:10px 12px; border-radius:8px; font-size:13px; display:none; }
   .msg.ok { background:#E7F3EC; color:#3F7857; border:1px solid #bfe0cc; }
   .msg.err { background:#FCE8EA; color:#DC3545; border:1px solid #f5c2c7; }
-
-  /* ICON BUTTON & TOOLTIP STYLES */
-  .icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 6px; transition: background .15s, color .15s; cursor: pointer; border: none; }
-  .icon-btn.deactivate { color: #A33B34; background: #FCE8EA; }
-  .icon-btn.deactivate:hover { background: #f8d7da; }
-  .icon-btn.activate { color: #3F7857; background: #E7F3EC; }
-  .icon-btn.activate:hover { background: #d1e7dd; }
-
-  .tooltip-wrap { position: relative; display: inline-block; }
-  .tooltip-wrap .tooltip-text { visibility: hidden; opacity: 0; width: max-content; max-width: 150px; background-color: #16233F; color: #fff; text-align: center; border-radius: 6px; padding: 4px 8px; font-size: 11px; font-weight: 500; position: absolute; z-index: 10; bottom: 125%; left: 50%; transform: translateX(-50%); transition: opacity 0.2s, visibility 0.2s; pointer-events: none; }
-  .tooltip-wrap .tooltip-text::after { content: ""; position: absolute; top: 100%; left: 50%; margin-left: -5px; border-width: 5px; border-style: solid; border-color: #16233F transparent transparent transparent; }
-  .tooltip-wrap:hover .tooltip-text { visibility: visible; opacity: 1; }
+  .staff-card { transition: box-shadow .15s, border-color .15s; cursor:pointer; }
+  .staff-card:hover { box-shadow:0 6px 18px rgba(13,46,99,.10); border-color:#B8C4DC; }
+  .staff-card:focus-visible { outline:2px solid #153a7a; outline-offset:2px; }
+  .avatar { width:44px; height:44px; border-radius:999px; background:#0D2E63; color:#F2A93B; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:16px; flex-shrink:0; }
+  .badge { display:inline-block; font-size:11px; font-weight:700; letter-spacing:.3px; padding:3px 9px; border-radius:999px; text-transform:uppercase; }
+  .badge-admin { background:#0D2E63; color:#fff; }
+  .badge-cdmr { background:#DEE7EF; color:#2F5D8A; }
+  .badge-billing { background:#FFF4DE; color:#8A5A0B; }
+  .badge-technical { background:#E7F3EC; color:#3F7857; }
+  .badge-isd { background:#F3E8FF; color:#6B3FA0; }
+  .badge-none { background:#F0F1F5; color:#4A5372; }
+  .kv { display:flex; justify-content:space-between; gap:12px; padding:10px 0; border-bottom:1px solid #EEF1F7; font-size:14px; }
+  .kv:last-child { border-bottom:none; }
+  .kv span:first-child { color:#4A5372; }
+  .kv span:last-child { font-weight:600; text-align:right; word-break:break-all; }
 </style>
 </head>
 <body class="bg-[#F5F6FA] text-[#16233F] font-sans overflow-x-hidden">
 
-  <!-- Sidebar injected here -->
+  <!-- Sidebar is injected by sidebar.js -->
   <div id="sidebar-root"></div>
 
   <div class="main-content flex-1 flex flex-col min-h-screen">
 
-    <!-- HEADER WITH HAMBURGER AND ADD USER BUTTON -->
-    <nav class="bg-white border-b border-[#DFE3EE] px-4 md:px-6 h-16 flex justify-between items-center w-full flex-shrink-0">
-      
-      <!-- LEFT SIDE: Hamburger + Title -->
-      <div class="flex items-center gap-3 md:gap-4">
-        <button class="hamburger-btn" id="sidebarToggle" aria-label="Toggle navigation menu">
-          <span class="bar"></span><span class="bar"></span><span class="bar"></span>
-        </button>
-        <div class="flex flex-col">
-          <h1 class="text-base md:text-lg font-bold text-[#141B3D] leading-tight">Manage Admins</h1>
-          <p class="text-[11px] md:text-xs text-[#4A5372] hidden sm:block">Staff accounts and their department roles</p>
-        </div>
+    <nav class="bg-white border-b border-[#DFE3EE] px-6 h-16 flex justify-between items-center gap-3">
+      <div class="min-w-0">
+        <h1 class="text-lg font-semibold text-[#141B3D] leading-tight">Manage Admins</h1>
+        <p class="text-xs text-[#4A5372] truncate">Staff accounts and their department roles</p>
       </div>
-      
-      <!-- RIGHT SIDE: Add Button -->
-      <div class="flex items-center gap-3">
-        <button id="openAddBtn" class="btn">+ Add user</button>
+      <div class="flex items-center gap-4 shrink-0">
+        <span id="adminEmail" class="hidden md:inline text-sm font-medium text-[#4A5372]"></span>
+        <button id="openAddBtn" type="button" class="btn whitespace-nowrap">+ Add staff</button>
       </div>
     </nav>
 
     <main class="p-4 lg:p-6">
       <section class="card p-5">
-        <div class="flex flex-wrap gap-2 mb-4 items-center">
+        <div class="flex flex-wrap gap-2 mb-4">
           <input id="fSearch" type="search" class="field !w-auto flex-1 min-w-[200px]" placeholder="Search name or email…">
           <select id="fRoleFilter" class="field !w-auto min-w-[160px]">
             <option value="">All roles</option>
@@ -76,35 +73,61 @@
 
         <div id="listMsg" class="msg mb-4"></div>
 
-        <div class="overflow-x-auto">
-          <table class="w-full text-sm">
-            <thead>
-              <tr class="text-left text-[#4A5372] border-b border-[#DFE3EE]">
-                <th class="p-3 font-medium">Name</th>
-                <th class="p-3 font-medium">Email</th>
-                <th class="p-3 font-medium">Role</th>
-                <th class="p-3 font-medium">Status</th>
-                <th class="p-3 font-medium text-center">Action</th>
-              </tr>
-            </thead>
-            <tbody id="adminRows">
-              <tr><td colspan="5" class="p-6 text-center text-[#4A5372]">Loading…</td></tr>
-            </tbody>
-          </table>
+        <div id="cardGrid" class="grid gap-4 grid-cols-1 sm:grid-cols-2 xl:grid-cols-3">
+          <div class="col-span-full p-6 text-center text-[#4A5372]">Loading…</div>
         </div>
       </section>
     </main>
   </div>
 
-  <!-- Add user modal -->
+  <!-- Staff details modal -->
+  <div id="detailModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-[#141B3D]/40 p-4">
+    <div class="card w-full max-w-md p-6 shadow-xl max-h-[90vh] overflow-y-auto">
+      <div class="flex justify-between items-start mb-5">
+        <div class="flex items-center gap-3 min-w-0">
+          <div id="dAvatar" class="avatar">?</div>
+          <div class="min-w-0">
+            <h2 id="dName" class="text-base font-semibold text-[#141B3D] truncate">—</h2>
+            <p id="dRoleBadge" class="mt-1"></p>
+          </div>
+        </div>
+        <button type="button" id="closeDetailBtn" class="text-[#4A5372] hover:text-[#141B3D] text-xl leading-none ml-3" aria-label="Close">&times;</button>
+      </div>
+
+      <div class="rounded-lg border border-[#EEF1F7] px-4 mb-5">
+        <div class="kv"><span>Email</span><span id="dEmail">—</span></div>
+        <div class="kv"><span>Username</span><span id="dUsername">—</span></div>
+        <div class="kv"><span>Password</span><span>Hidden (stored securely)</span></div>
+        <div class="kv"><span>Account status</span><span id="dStatus">—</span></div>
+        <div class="kv"><span>Added on</span><span id="dCreated">—</span></div>
+      </div>
+
+      <div class="mb-5">
+        <label class="lbl" for="dRole">Change role</label>
+        <div class="flex gap-2">
+          <select id="dRole" class="field"></select>
+        </div>
+        <p class="text-xs text-[#9AA3B5] mt-1">Changes take effect the next time the staff signs in.</p>
+      </div>
+
+      <div id="detailMsg" class="msg mb-4"></div>
+
+      <div class="flex justify-between items-center gap-2 pt-2 border-t border-[#EEF1F7] mt-2">
+        <button type="button" id="toggleActiveBtn" class="btn-ghost">Deactivate</button>
+        <button type="button" id="detailCloseBtn" class="btn-outline">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add staff modal -->
   <div id="addModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-[#141B3D]/40 p-4">
     <div class="card w-full max-w-md p-6 shadow-xl">
       <div class="flex justify-between items-start mb-5">
         <div>
           <h2 class="text-base font-semibold text-[#141B3D]">Add new staff account</h2>
-          <p class="text-xs text-[#4A5372] mt-1">Give the temporary password to the staff in person.</p>
+          <p class="text-xs text-[#4A5372] mt-1">Give the temporary password to the staff in person. They will be asked to change it on first sign-in.</p>
         </div>
-        <button type="button" id="closeAddBtn" class="text-[#4A5372] hover:text-[#141B3D] text-xl leading-none" aria-label="Close">&times;</button>
+        <button type="button" id="closeAddBtn" class="text-[#4A5372] hover:text-[#141B3D] text-xl leading-none ml-3" aria-label="Close">&times;</button>
       </div>
 
       <form id="addForm" class="space-y-4">
@@ -118,8 +141,8 @@
         </div>
         <div>
           <label class="lbl" for="fPass">Temporary password</label>
-          <input id="fPass" type="text" class="field" required minlength="8">
-          <p class="text-xs text-[#9AA3B5] mt-1">At least 8 characters.</p>
+          <input id="fPass" type="text" class="field" required minlength="8" autocomplete="off">
+          <p class="text-xs text-[#9AA3B5] mt-1">At least 8 characters, with one uppercase letter and one number.</p>
         </div>
         <div>
           <label class="lbl" for="fRole">Role</label>
@@ -147,15 +170,21 @@
     const _supabase = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
     const ROLE_LABELS = { admin: 'Admin', cdmr: 'CDMR', billing: 'Billing', technical: 'Technical', isd: 'ISD' };
+    const LOCAL_DOMAIN = '@zamco.local';
 
-    const addForm = document.getElementById('addForm');
-    const addBtn = document.getElementById('addBtn');
-    const addMsg = document.getElementById('addMsg');
-    const addModal = document.getElementById('addModal');
-    const listMsg = document.getElementById('listMsg');
-    const adminRows = document.getElementById('adminRows');
+    const $ = (id) => document.getElementById(id);
+    const cardGrid = $('cardGrid');
+    const listMsg = $('listMsg');
+    const detailModal = $('detailModal');
+    const addModal = $('addModal');
+    const addForm = $('addForm');
+    const addBtn = $('addBtn');
+    const addMsg = $('addMsg');
+    const detailMsg = $('detailMsg');
+
     let currentUserId = null;
     let allAdmins = [];
+    let selectedId = null;
 
     const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
@@ -163,37 +192,41 @@
       el.textContent = text;
       el.className = 'msg ' + (ok ? 'ok' : 'err');
       el.style.display = 'block';
-      setTimeout(() => { el.style.display = 'none'; }, 4000);
     }
 
-    function openAdd() {
-      addMsg.style.display = 'none';
-      addModal.classList.remove('hidden');
-      addModal.classList.add('flex');
-      document.getElementById('fName').focus();
+    function initials(name) {
+      const parts = String(name || '?').trim().split(/\s+/).filter(Boolean);
+      return ((parts[0]?.[0] || '') + (parts[parts.length - 1]?.[0] || '')).toUpperCase() || '?';
     }
 
-    function closeAdd() {
-      addModal.classList.add('hidden');
-      addModal.classList.remove('flex');
-      addForm.reset();
+    function roleBadge(role) {
+      if (!role) return '<span class="badge badge-none">No role yet</span>';
+      return `<span class="badge badge-${esc(role)}">${esc(ROLE_LABELS[role] || role)}</span>`;
     }
 
-    document.getElementById('openAddBtn').addEventListener('click', openAdd);
-    document.getElementById('closeAddBtn').addEventListener('click', closeAdd);
-    document.getElementById('cancelAddBtn').addEventListener('click', closeAdd);
-    addModal.addEventListener('click', (e) => { if (e.target === addModal) closeAdd(); });
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !addModal.classList.contains('hidden')) closeAdd(); });
+    // Username is the part before "@zamco.local". Staff with a real email show the email.
+    function usernameOf(email) {
+      const e = String(email || '');
+      return e.toLowerCase().endsWith(LOCAL_DOMAIN) ? e.slice(0, -LOCAL_DOMAIN.length) : '—';
+    }
 
+    function fmtDate(iso) {
+      if (!iso) return '—';
+      return new Date(iso).toLocaleDateString('en-PH', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'Asia/Manila' });
+    }
+
+    // Calls the Edge Function. The function checks the role again on the server.
     async function callManage(body) {
-      const { error } = await _supabase.from('admins').insert({
-        full_name: body.full_name,
-        email: body.email,
-        role: body.role,
-        is_active: true
-      });
-      
-      if (error) return { ok: false, error: error.message };
+      const { data, error } = await _supabase.functions.invoke('manage-admins', { body });
+      if (error) {
+        let text = error.message;
+        try {
+          const j = await error.context.json();
+          if (j && j.error) text = j.error;
+        } catch (e) { /* keep default text */ }
+        return { ok: false, error: text };
+      }
+      if (data && data.error) return { ok: false, error: data.error };
       return { ok: true };
     }
 
@@ -201,6 +234,7 @@
       const { data: { session } } = await _supabase.auth.getSession();
       if (!session) { window.location.href = 'admin_login.html'; return; }
       currentUserId = session.user.id;
+      $('adminEmail').textContent = session.user.email;
 
       const { data: me } = await _supabase.from('admins').select('role').eq('user_id', currentUserId).maybeSingle();
       if (!me || me.role !== 'admin') { window.location.href = 'admin_dashboard.html'; return; }
@@ -211,23 +245,24 @@
     async function loadList() {
       const { data, error } = await _supabase
         .from('admins')
-        .select('user_id, full_name, email, role, is_active')
+        .select('user_id, full_name, email, role, is_active, must_change_password, created_at')
         .order('created_at', { ascending: true });
 
       if (error) {
-        adminRows.innerHTML = `<tr><td colspan="5" class="p-6 text-center text-[#DC3545]">Unable to load the list.</td></tr>`;
+        cardGrid.innerHTML = `<div class="col-span-full p-6 text-center text-[#DC3545]">Unable to load the list.</div>`;
         return;
       }
       allAdmins = data || [];
-      renderList();
+      renderCards();
+      if (selectedId) renderDetail();
     }
 
-    function renderList() {
-      const q = document.getElementById('fSearch').value.trim().toLowerCase();
-      const roleFilter = document.getElementById('fRoleFilter').value;
+    function renderCards() {
+      const q = $('fSearch').value.trim().toLowerCase();
+      const roleFilter = $('fRoleFilter').value;
 
       if (allAdmins.length === 0) {
-        adminRows.innerHTML = `<tr><td colspan="5" class="p-6 text-center text-[#4A5372]">No admins yet.</td></tr>`;
+        cardGrid.innerHTML = `<div class="col-span-full p-6 text-center text-[#4A5372]">No staff accounts yet. Click <b>+ Add staff</b> to create one.</div>`;
         return;
       }
 
@@ -237,60 +272,138 @@
       );
 
       if (rows.length === 0) {
-        adminRows.innerHTML = `<tr><td colspan="5" class="p-6 text-center text-[#4A5372]">No accounts match your search or filter.</td></tr>`;
+        cardGrid.innerHTML = `<div class="col-span-full p-6 text-center text-[#4A5372]">No accounts match your search or filter.</div>`;
         return;
       }
 
-      adminRows.innerHTML = rows.map(a => {
+      cardGrid.innerHTML = rows.map(a => {
         const isMe = a.user_id === currentUserId;
-        const isActive = a.is_active !== false; 
-        const noRole = !a.role ? '<option value="" selected>No role yet</option>' : '';
-        const opts = Object.entries(ROLE_LABELS)
-          .map(([v, label]) => `<option value="${v}" ${a.role === v ? 'selected' : ''}>${label}</option>`)
-          .join('');
-          
-        const statusBadge = isActive 
-            ? `<span class="px-2 py-1 bg-green-100 text-green-700 rounded-full text-xs font-semibold">Active</span>`
-            : `<span class="px-2 py-1 bg-red-100 text-red-700 rounded-full text-xs font-semibold">Inactive</span>`;
-
-        let actionBtn = '';
-        if (isMe) {
-            actionBtn = `<span class="text-xs text-gray-400 italic">—</span>`;
-        } else if (isActive) {
-            actionBtn = `
-              <div class="tooltip-wrap">
-                <button class="icon-btn deactivate" data-action="deactivate" data-id="${a.user_id}">
-                  <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-                  </svg>
-                </button>
-                <span class="tooltip-text">Deactivate</span>
-              </div>`;
-        } else {
-            actionBtn = `
-              <div class="tooltip-wrap">
-                <button class="icon-btn activate" data-action="activate" data-id="${a.user_id}">
-                  <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                  </svg>
-                </button>
-                <span class="tooltip-text">Reactivate</span>
-              </div>`;
-        }
-
         return `
-          <tr class="border-t border-[#EEF1F7] ${isActive ? '' : 'bg-gray-50 opacity-75'}">
-            <td class="p-3 font-medium whitespace-nowrap">${esc(a.full_name || '—')}${isMe ? ' <span class="text-xs text-[#9AA3B5]">(you)</span>' : ''}</td>
-            <td class="p-3 text-[#4A5372]">${esc(a.email || '—')}</td>
-            <td class="p-3">
-              <select class="field !w-auto min-w-[130px] !py-1.5 !text-[13px]" data-role-for="${a.user_id}" ${isMe || !isActive ? 'disabled' : ''}>${noRole}${opts}</select>
-            </td>
-            <td class="p-3">${statusBadge}</td>
-            <td class="p-3 text-center">${actionBtn}</td>
-          </tr>`;
+          <div class="card staff-card p-5 flex flex-col gap-4" role="button" tabindex="0" data-open="${esc(a.user_id)}">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="avatar">${esc(initials(a.full_name))}</div>
+              <div class="min-w-0">
+                <p class="font-semibold text-[#141B3D] truncate">${esc(a.full_name || '—')}${isMe ? ' <span class="text-xs font-normal text-[#9AA3B5]">(you)</span>' : ''}</p>
+                <p class="text-xs text-[#4A5372] truncate">${esc(a.email || '—')}</p>
+              </div>
+            </div>
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2">${roleBadge(a.role)}${a.is_active === false ? '<span class="badge badge-none">Deactivated</span>' : ''}</div>
+              <span class="text-xs font-semibold text-[#0D2E63]">View details →</span>
+            </div>
+          </div>`;
       }).join('');
     }
+
+    // ===== Details modal =====
+    function openDetail(userId) {
+      selectedId = userId;
+      detailMsg.style.display = 'none';
+      renderDetail();
+      detailModal.classList.remove('hidden');
+      detailModal.classList.add('flex');
+    }
+
+    function closeDetail() {
+      selectedId = null;
+      detailModal.classList.add('hidden');
+      detailModal.classList.remove('flex');
+    }
+
+    function renderDetail() {
+      const a = allAdmins.find(x => x.user_id === selectedId);
+      if (!a) { closeDetail(); return; }
+      const isMe = a.user_id === currentUserId;
+
+      $('dAvatar').textContent = initials(a.full_name);
+      $('dName').textContent = (a.full_name || '—') + (isMe ? ' (you)' : '');
+      $('dRoleBadge').innerHTML = roleBadge(a.role);
+      $('dEmail').textContent = a.email || '—';
+      $('dUsername').textContent = usernameOf(a.email);
+      const isActive = a.is_active !== false;
+      $('dStatus').textContent = !isActive
+        ? 'Deactivated (cannot sign in)'
+        : (a.must_change_password ? 'Active, must change password on sign-in' : 'Active');
+      $('dCreated').textContent = fmtDate(a.created_at);
+
+      const opts = Object.entries(ROLE_LABELS)
+        .map(([v, label]) => `<option value="${v}" ${a.role === v ? 'selected' : ''}>${label}</option>`)
+        .join('');
+      const noRole = !a.role ? '<option value="" selected>No role yet</option>' : '';
+      const roleSel = $('dRole');
+      roleSel.innerHTML = noRole + opts;
+      roleSel.disabled = isMe;
+
+      const toggleBtn = $('toggleActiveBtn');
+      toggleBtn.textContent = isActive ? 'Deactivate' : 'Reactivate';
+      toggleBtn.disabled = isMe;
+    }
+
+    $('dRole').addEventListener('change', async (e) => {
+      const role = e.target.value;
+      if (!role || !selectedId) return;
+      const res = await callManage({ action: 'set_role', user_id: selectedId, role });
+      showMsg(detailMsg, res.ok ? 'Role updated.' : res.error, res.ok);
+      if (res.ok) loadList(); else renderDetail();
+    });
+
+    $('toggleActiveBtn').addEventListener('click', async () => {
+      if (!selectedId) return;
+      const a = allAdmins.find(x => x.user_id === selectedId);
+      if (!a) return;
+      const makeActive = a.is_active === false;
+      const question = makeActive
+        ? 'Reactivate this account? The staff can sign in again.'
+        : 'Deactivate this account? The account and its history are kept, but the staff cannot sign in until it is reactivated.';
+      if (!confirm(question)) return;
+
+      const res = await callManage({ action: 'set_active', user_id: selectedId, active: makeActive });
+      if (res.ok) {
+        closeDetail();
+        showMsg(listMsg, makeActive ? 'Account reactivated.' : 'Account deactivated.', true);
+        loadList();
+      } else {
+        showMsg(detailMsg, res.error, false);
+      }
+    });
+
+    cardGrid.addEventListener('click', (e) => {
+      const card = e.target.closest('[data-open]');
+      if (card) openDetail(card.dataset.open);
+    });
+    cardGrid.addEventListener('keydown', (e) => {
+      const card = e.target.closest('[data-open]');
+      if (card && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openDetail(card.dataset.open); }
+    });
+
+    $('closeDetailBtn').addEventListener('click', closeDetail);
+    $('detailCloseBtn').addEventListener('click', closeDetail);
+    detailModal.addEventListener('click', (e) => { if (e.target === detailModal) closeDetail(); });
+
+    // ===== Add staff modal =====
+    function openAdd() {
+      addMsg.style.display = 'none';
+      addModal.classList.remove('hidden');
+      addModal.classList.add('flex');
+      $('fName').focus();
+    }
+
+    function closeAdd() {
+      addModal.classList.add('hidden');
+      addModal.classList.remove('flex');
+      addForm.reset();
+    }
+
+    $('openAddBtn').addEventListener('click', openAdd);
+    $('closeAddBtn').addEventListener('click', closeAdd);
+    $('cancelAddBtn').addEventListener('click', closeAdd);
+    addModal.addEventListener('click', (e) => { if (e.target === addModal) closeAdd(); });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      if (!addModal.classList.contains('hidden')) closeAdd();
+      else if (!detailModal.classList.contains('hidden')) closeDetail();
+    });
 
     addForm.addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -299,10 +412,10 @@
 
       const res = await callManage({
         action: 'create',
-        full_name: document.getElementById('fName').value.trim(),
-        email: document.getElementById('fEmail').value.trim(),
-        password: document.getElementById('fPass').value,
-        role: document.getElementById('fRole').value,
+        full_name: $('fName').value.trim(),
+        email: $('fEmail').value.trim(),
+        password: $('fPass').value,
+        role: $('fRole').value,
       });
 
       addBtn.disabled = false;
@@ -310,46 +423,15 @@
 
       if (res.ok) {
         closeAdd();
-        showMsg(listMsg, 'Account created successfully. Give the temporary password to the staff in person.', true);
+        showMsg(listMsg, 'Account created. Give the temporary password to the staff in person.', true);
         loadList();
       } else {
         showMsg(addMsg, res.error, false);
       }
     });
 
-    adminRows.addEventListener('change', async (e) => {
-      const sel = e.target.closest('select[data-role-for]');
-      if (!sel || !sel.value) return;
-      
-      const { error } = await _supabase.from('admins').update({ role: sel.value }).eq('user_id', sel.dataset.roleFor);
-      showMsg(listMsg, error ? error.message : 'Role updated.', !error);
-      if (error) loadList();
-    });
-
-    adminRows.addEventListener('click', async (e) => {
-      const btn = e.target.closest('button[data-action]');
-      if (!btn) return;
-      
-      const action = btn.dataset.action;
-      const userId = btn.dataset.id;
-
-      if (action === 'deactivate') {
-        if (!confirm('Are you sure you want to deactivate this account? They will no longer be able to log in, but their history will be kept.')) return;
-        const { error } = await _supabase.from('admins').update({ is_active: false }).eq('user_id', userId);
-        showMsg(listMsg, error ? error.message : 'Account deactivated.', !error);
-        loadList();
-      } 
-      
-      if (action === 'activate') {
-        if (!confirm('Reactivate this account?')) return;
-        const { error } = await _supabase.from('admins').update({ is_active: true }).eq('user_id', userId);
-        showMsg(listMsg, error ? error.message : 'Account reactivated.', !error);
-        loadList();
-      }
-    });
-
-    document.getElementById('fSearch').addEventListener('input', renderList);
-    document.getElementById('fRoleFilter').addEventListener('change', renderList);
+    $('fSearch').addEventListener('input', renderCards);
+    $('fRoleFilter').addEventListener('change', renderCards);
 
     init();
   </script>
