@@ -613,10 +613,17 @@
     if (session) {
       const res = await client
         .from("admins")
-        .select("full_name, role, must_change_password")
+        .select("full_name, role, must_change_password, is_active")
         .eq("user_id", session.user.id)
         .maybeSingle();
       row = res.data;
+
+      // Deactivated staff are signed out right away and sent to the login page
+      if (row && row.is_active === false) {
+        try { await client.auth.signOut(); } catch (e) { console.error("Sign out error:", e); }
+        window.location.replace("admin_login.html");
+        return;
+      }
     }
     const role = row && row.role;
 
