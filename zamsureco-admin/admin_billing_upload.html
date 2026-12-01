@@ -198,6 +198,7 @@
           <div class="flex">
             <button class="page-tab" data-tab="statements">Statements</button>
             <button class="page-tab" data-tab="upload">Upload CSV</button>
+            <button class="page-tab" data-tab="accounts">Accounts</button>
           </div>
           <button id="openSettings" class="mb-2 btn-ghost">
             <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09a1.65 1.65 0 00-1-1.51 1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 110-4h.09a1.65 1.65 0 001.51-1 1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 114 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 110 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
@@ -307,6 +308,80 @@
         <!-- =========================================================
              TAB 2: UPLOAD CSV
              ========================================================= -->
+        <!-- =========================================================
+             TAB 3: ACCOUNTS (energized accounts and statement coverage)
+             ========================================================= -->
+        <section id="tabAccounts" class="flex-1 min-h-0 hidden flex-col gap-4 lg:gap-5 overflow-y-auto">
+          <div class="flex flex-wrap items-end justify-between gap-3 flex-shrink-0">
+            <div>
+              <h2 class="text-sm font-semibold text-ink-900">Energized accounts</h2>
+              <p class="text-xs text-ink-700 mt-1">Only energized members get statements. Pick a billing month to check coverage.</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <label class="text-xs font-medium text-ink-700" for="acctMonth">Billing month</label>
+              <select id="acctMonth" class="field" style="width:auto;min-width:180px"></select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 flex-shrink-0">
+            <div class="kpi-card" style="--accent:#0D2E63;">
+              <div class="kpi-text min-w-0">
+                <span class="kpi-label">Energized accounts</span>
+                <span class="kpi-value" id="accEnergized">–</span>
+              </div>
+            </div>
+            <div class="kpi-card" style="--accent:#3F7857;">
+              <div class="kpi-text min-w-0">
+                <span class="kpi-label">With statement</span>
+                <span class="kpi-value text-ok-600" id="accWithStmt">–</span>
+                <span class="kpi-sub mt-0.5" id="accBilledTotal"></span>
+              </div>
+            </div>
+            <div class="kpi-card" style="--accent:#C28A1A;">
+              <div class="kpi-text min-w-0">
+                <span class="kpi-label">Missing statement</span>
+                <span class="kpi-value" id="accMissing">–</span>
+                <span class="kpi-sub mt-0.5">for this month</span>
+              </div>
+            </div>
+          </div>
+
+          <section class="bg-white border border-line rounded-lg overflow-hidden flex-1 flex flex-col min-h-0">
+            <header class="px-5 py-4 border-b border-line flex flex-wrap items-center justify-between gap-3 flex-shrink-0">
+              <p class="text-xs text-ink-700" id="accCaption">—</p>
+              <div class="flex items-center gap-2 flex-wrap">
+                <select id="accFilter" class="field" style="width:auto;min-width:160px">
+                  <option value="all">All energized</option>
+                  <option value="missing">Missing statement</option>
+                  <option value="with">With statement</option>
+                </select>
+                <div class="relative">
+                  <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-700/50" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                  <input id="accSearch" type="search" placeholder="Search account no. or name..." class="field pl-9" style="width:240px">
+                </div>
+              </div>
+            </header>
+
+            <div class="scroll-box flex-1 min-h-0" style="min-height:280px">
+              <table class="app-table w-full text-left border-collapse text-sm">
+                <thead>
+                  <tr>
+                    <th class="px-5">Account</th>
+                    <th class="px-4">Name</th>
+                    <th class="px-4">Address</th>
+                    <th class="px-4 text-right">Amount</th>
+                    <th class="px-4">Due date</th>
+                    <th class="px-5">Status</th>
+                  </tr>
+                </thead>
+                <tbody id="accBody" class="divide-y divide-line">
+                  <tr><td colspan="6" class="px-5 py-10 text-center text-ink-700">Loading…</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </section>
+
         <section id="tabUpload" class="flex-1 min-h-0 hidden overflow-y-auto">
           <div class="max-w-4xl mx-auto space-y-5 pb-6">
             
@@ -555,11 +630,121 @@
     // ------------------------------------------------------------------
     // PAGE TABS (Statements / Upload CSV)
     // ------------------------------------------------------------------
+    // ------------------------------------------------------------------
+    // ACCOUNTS TAB: energized accounts and statement coverage
+    // Energized accounts come from service_applications (status Energized,
+    // with account_number). Statements are matched by account number.
+    // ------------------------------------------------------------------
+    let energizedAccounts = [];
+    let accStatements = [];
+
+    async function loadAccountsTab() {
+      const body = document.getElementById('accBody');
+      body.innerHTML = `<tr><td colspan="6" class="px-5 py-10 text-center text-ink-700">Loading…</td></tr>`;
+
+      const [apps, stmts] = await Promise.all([
+        _supabase.from('service_applications')
+          .select('account_number, consumer_name, address, status')
+          .eq('status', 'Energized')
+          .not('account_number', 'is', null)
+          .order('account_number', { ascending: true }),
+        _supabase.from('billing_statements')
+          .select('acct_no, billing_year_month, total_billed, due_date, status'),
+      ]);
+
+      if (apps.error || stmts.error) {
+        const err = (apps.error || stmts.error).message;
+        body.innerHTML = `<tr><td colspan="6" class="px-5 py-10 text-center text-danger-600">Error: ${escapeHtml(err)}</td></tr>`;
+        return;
+      }
+      energizedAccounts = apps.data || [];
+      accStatements = stmts.data || [];
+      fillMonthSelect();
+      renderAccounts();
+    }
+
+    // Billing months from the statements, newest first. The current month is always included.
+    function fillMonthSelect() {
+      const sel = document.getElementById('acctMonth');
+      const prev = sel.value;
+      const months = [...new Set(accStatements.map(s => String(s.billing_year_month || '').slice(0, 7)).filter(Boolean))]
+        .sort().reverse();
+      const thisMonth = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 7);
+      if (!months.includes(thisMonth)) months.unshift(thisMonth);
+      sel.innerHTML = months.map(m => `<option value="${escapeHtml(m)}">${escapeHtml(fmtMonth(m))}</option>`).join('');
+      sel.value = prev && months.includes(prev) ? prev : months[0];
+    }
+
+    function renderAccounts() {
+      const month = document.getElementById('acctMonth').value;
+      const filter = document.getElementById('accFilter').value;
+      const q = document.getElementById('accSearch').value.trim().toLowerCase();
+
+      // Statements of the selected month, one per account
+      const monthStmts = accStatements.filter(s => String(s.billing_year_month || '').slice(0, 7) === month);
+      const byAcct = {};
+      monthStmts.forEach(s => { byAcct[s.acct_no] = s; });
+
+      const rows = energizedAccounts.map(a => ({ ...a, stmt: byAcct[a.account_number] || null }));
+      const withCount = rows.filter(r => r.stmt).length;
+      const billed = monthStmts.reduce((sum, s) => sum + Number(s.total_billed || 0), 0);
+
+      document.getElementById('accEnergized').textContent = rows.length;
+      document.getElementById('accWithStmt').textContent = withCount;
+      document.getElementById('accBilledTotal').textContent = withCount ? `${peso(billed)} billed` : '';
+      document.getElementById('accMissing').textContent = rows.length - withCount;
+      document.getElementById('accCaption').textContent =
+        `${fmtMonth(month)} · ${rows.length} energized account${rows.length === 1 ? '' : 's'}`;
+
+      const body = document.getElementById('accBody');
+      if (!rows.length) {
+        body.innerHTML = `<tr><td colspan="6" class="px-5 py-10 text-center text-ink-700">No energized accounts yet. Energize an applicant in Applications first.</td></tr>`;
+        return;
+      }
+
+      const shown = rows.filter(r => {
+        if (filter === 'missing' && r.stmt) return false;
+        if (filter === 'with' && !r.stmt) return false;
+        if (q && !`${r.account_number || ''} ${r.consumer_name || ''}`.toLowerCase().includes(q)) return false;
+        return true;
+      });
+      if (!shown.length) {
+        body.innerHTML = `<tr><td colspan="6" class="px-5 py-10 text-center text-ink-700">No accounts match this filter.</td></tr>`;
+        return;
+      }
+
+      body.innerHTML = shown.map(r => {
+        const amount = r.stmt
+          ? `<span class="num">${peso(r.stmt.total_billed)}</span>`
+          : `<span class="text-xs text-gold-700 font-medium">No statement</span>`;
+        const due = r.stmt ? fmtDate(r.stmt.due_date) : '—';
+        const status = r.stmt
+          ? statusBadge(r.stmt)
+          : `<span class="inline-block text-xs font-medium px-2 py-0.5 rounded border bg-gold-100 text-gold-700 border-gold-500/40">Missing</span>`;
+        return `
+          <tr class="hover:bg-paper-50">
+            <td class="px-5 py-3 num">${escapeHtml(r.account_number)}</td>
+            <td class="px-4 py-3">${escapeHtml(r.consumer_name || '—')}</td>
+            <td class="px-4 py-3 text-xs text-ink-700">${escapeHtml(r.address || '—')}</td>
+            <td class="px-4 py-3 text-right">${amount}</td>
+            <td class="px-4 py-3 text-xs">${due}</td>
+            <td class="px-5 py-3">${status}</td>
+          </tr>`;
+      }).join('');
+    }
+
+    document.getElementById('acctMonth').addEventListener('change', renderAccounts);
+    document.getElementById('accFilter').addEventListener('change', renderAccounts);
+    document.getElementById('accSearch').addEventListener('input', renderAccounts);
+
     function showTab(name) {
       document.querySelectorAll('.page-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
       document.getElementById('tabStatements').classList.toggle('hidden', name !== 'statements');
       document.getElementById('tabStatements').classList.toggle('flex', name === 'statements');
       document.getElementById('tabUpload').classList.toggle('hidden', name !== 'upload');
+      document.getElementById('tabAccounts').classList.toggle('hidden', name !== 'accounts');
+      document.getElementById('tabAccounts').classList.toggle('flex', name === 'accounts');
+      if (name === 'accounts') loadAccountsTab();
       
       const url = new URL(window.location.href);
       if (name === 'upload') url.searchParams.set('tab', 'upload'); else url.searchParams.delete('tab');
