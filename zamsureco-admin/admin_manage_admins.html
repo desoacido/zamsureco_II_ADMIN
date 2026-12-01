@@ -46,15 +46,18 @@
 
   <div class="main-content flex-1 flex flex-col min-h-screen">
 
-    <nav class="bg-white border-b border-[#DFE3EE] px-6 h-16 flex justify-between items-center gap-3">
-      <div class="min-w-0">
-        <h1 class="text-lg font-semibold text-[#141B3D] leading-tight">Manage Admins</h1>
-        <p class="text-xs text-[#4A5372] truncate">Staff accounts and their department roles</p>
+    <!-- sidebar.js replaces the LAST child of this nav with the email and clock, so keep the empty div last -->
+    <nav class="bg-white border-b border-[#DFE3EE] px-4 md:px-6 h-16 flex justify-between items-center gap-3">
+      <div class="flex items-center gap-3 md:gap-4 min-w-0 flex-1">
+        <button class="hamburger-btn" id="sidebarToggle" aria-label="Toggle navigation menu">
+          <span class="bar"></span><span class="bar"></span><span class="bar"></span>
+        </button>
+        <div class="min-w-0">
+          <h1 class="text-base md:text-lg font-semibold text-[#141B3D] leading-tight">Manage Admins</h1>
+          <p class="text-xs text-[#4A5372] truncate hidden sm:block">Staff accounts and their department roles</p>
+        </div>
       </div>
-      <div class="flex items-center gap-4 shrink-0">
-        <span id="adminEmail" class="hidden md:inline text-sm font-medium text-[#4A5372]"></span>
-        <button id="openAddBtn" type="button" class="btn whitespace-nowrap">+ Add staff</button>
-      </div>
+      <div></div>
     </nav>
 
     <main class="p-4 lg:p-6">
@@ -69,6 +72,7 @@
             <option value="technical">Technical</option>
             <option value="isd">ISD</option>
           </select>
+          <button id="openAddBtn" type="button" class="btn whitespace-nowrap">+ Add staff</button>
         </div>
 
         <div id="listMsg" class="msg mb-4"></div>
@@ -234,7 +238,6 @@
       const { data: { session } } = await _supabase.auth.getSession();
       if (!session) { window.location.href = 'admin_login.html'; return; }
       currentUserId = session.user.id;
-      $('adminEmail').textContent = session.user.email;
 
       const { data: me } = await _supabase.from('admins').select('role').eq('user_id', currentUserId).maybeSingle();
       if (!me || me.role !== 'admin') { window.location.href = 'admin_dashboard.html'; return; }
