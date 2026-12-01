@@ -8,36 +8,63 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
   .card { background:#fff; border:1px solid #DFE3EE; border-radius:12px; }
-  .btn { background:#0D2E63; color:#fff; font-weight:600; border-radius:8px; padding:9px 16px; font-size:14px; transition:background .15s; }
+  .btn { background:#0D2E63; color:#fff; font-weight:600; border-radius:8px; padding:9px 16px; font-size:14px; transition:background .15s; cursor:pointer; }
   .btn:hover { background:#153a7a; }
   .btn:disabled { opacity:.6; cursor:default; }
-  .btn-outline { background:#fff; color:#0D2E63; border:1px solid #DFE3EE; font-weight:600; border-radius:8px; padding:9px 16px; font-size:14px; }
+  .btn-outline { background:#fff; color:#0D2E63; border:1px solid #DFE3EE; font-weight:600; border-radius:8px; padding:9px 16px; font-size:14px; cursor:pointer; }
   .btn-outline:hover { background:#F5F6FA; }
-  .btn-ghost { background:#fff; color:#A33B34; border:1px solid #E7C4C2; border-radius:8px; padding:6px 10px; font-size:13px; }
-  .btn-ghost:hover { background:#FCE8EA; }
-  .btn-ghost:disabled { opacity:.4; cursor:default; }
   .field { width:100%; border:1px solid #DFE3EE; border-radius:8px; padding:9px 12px; font-size:14px; background:#FBFCFE; }
   .field:focus { outline:none; border-color:#153a7a; box-shadow:0 0 0 3px rgba(21,58,122,.12); background:#fff; }
   .lbl { font-size:12px; font-weight:600; color:#0D2E63; text-transform:uppercase; letter-spacing:.5px; display:block; margin-bottom:6px; }
   .msg { padding:10px 12px; border-radius:8px; font-size:13px; display:none; }
   .msg.ok { background:#E7F3EC; color:#3F7857; border:1px solid #bfe0cc; }
   .msg.err { background:#FCE8EA; color:#DC3545; border:1px solid #f5c2c7; }
+
+  /* ===== ICON BUTTON & TOOLTIP STYLES ===== */
+  .icon-btn {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 32px; height: 32px; border-radius: 6px;
+    transition: background .15s, color .15s; cursor: pointer; border: none;
+  }
+  .icon-btn.deactivate { color: #A33B34; background: #FCE8EA; }
+  .icon-btn.deactivate:hover { background: #f8d7da; }
+  .icon-btn.activate { color: #3F7857; background: #E7F3EC; }
+  .icon-btn.activate:hover { background: #d1e7dd; }
+
+  .tooltip-wrap { position: relative; display: inline-block; }
+  .tooltip-wrap .tooltip-text {
+    visibility: hidden; opacity: 0;
+    width: max-content; max-width: 150px;
+    background-color: #16233F; color: #fff;
+    text-align: center; border-radius: 6px; padding: 4px 8px;
+    font-size: 11px; font-weight: 500;
+    position: absolute; z-index: 10;
+    bottom: 125%; left: 50%; transform: translateX(-50%);
+    transition: opacity 0.2s, visibility 0.2s;
+    pointer-events: none;
+  }
+  .tooltip-wrap .tooltip-text::after {
+    content: ""; position: absolute; top: 100%; left: 50%;
+    margin-left: -5px; border-width: 5px; border-style: solid;
+    border-color: #16233F transparent transparent transparent;
+  }
+  .tooltip-wrap:hover .tooltip-text { visibility: visible; opacity: 1; }
 </style>
 </head>
 <body class="bg-[#F5F6FA] text-[#16233F] font-sans overflow-x-hidden">
 
-  <!-- Sidebar is injected by sidebar.js -->
   <div id="sidebar-root"></div>
 
   <div class="main-content flex-1 flex flex-col min-h-screen">
 
-    <nav class="bg-white border-b border-[#DFE3EE] px-6 h-16 flex justify-between items-center">
-      <div>
-        <h1 class="text-lg font-semibold text-[#141B3D] leading-tight">Manage Admins</h1>
-        <p class="text-xs text-[#4A5372]">Staff accounts and their department roles</p>
+    <nav class="bg-white border-b border-[#DFE3EE] px-4 md:px-6 h-16 flex justify-between items-center w-full">
+      <div class="flex flex-col">
+        <h1 class="text-lg font-bold text-[#141B3D] leading-tight">Manage Admins</h1>
+        <p class="text-xs text-[#4A5372] hidden sm:block">Staff accounts and their department roles</p>
       </div>
-      <div class="flex items-center gap-4">
-        <span id="adminEmail" class="hidden sm:inline text-sm font-medium text-[#4A5372]"></span>
+      
+      <div class="flex items-center gap-3">
+        <span id="adminEmail" class="hidden md:inline text-sm font-medium text-[#4A5372]"></span>
         <button id="openAddBtn" class="btn">+ Add user</button>
       </div>
     </nav>
@@ -65,11 +92,12 @@
                 <th class="p-3 font-medium">Name</th>
                 <th class="p-3 font-medium">Email</th>
                 <th class="p-3 font-medium">Role</th>
-                <th class="p-3 font-medium text-right">Access</th>
+                <th class="p-3 font-medium">Status</th>
+                <th class="p-3 font-medium text-center">Action</th>
               </tr>
             </thead>
             <tbody id="adminRows">
-              <tr><td colspan="4" class="p-6 text-center text-[#4A5372]">Loading…</td></tr>
+              <tr><td colspan="5" class="p-6 text-center text-[#4A5372]">Loading…</td></tr>
             </tbody>
           </table>
         </div>
@@ -100,7 +128,7 @@
         <div>
           <label class="lbl" for="fPass">Temporary password</label>
           <input id="fPass" type="text" class="field" required minlength="8">
-          <p class="text-xs text-[#9AA3B5] mt-1">At least 8 characters, with one uppercase letter and one number.</p>
+          <p class="text-xs text-[#9AA3B5] mt-1">At least 8 characters.</p>
         </div>
         <div>
           <label class="lbl" for="fRole">Role</label>
@@ -144,6 +172,7 @@
       el.textContent = text;
       el.className = 'msg ' + (ok ? 'ok' : 'err');
       el.style.display = 'block';
+      setTimeout(() => { el.style.display = 'none'; }, 4000);
     }
 
     function openAdd() {
@@ -165,18 +194,15 @@
     addModal.addEventListener('click', (e) => { if (e.target === addModal) closeAdd(); });
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !addModal.classList.contains('hidden')) closeAdd(); });
 
-    // Calls the Edge Function. The function checks the role again on the server.
     async function callManage(body) {
-      const { data, error } = await _supabase.functions.invoke('manage-admins', { body });
-      if (error) {
-        let text = error.message;
-        try {
-          const j = await error.context.json();
-          if (j && j.error) text = j.error;
-        } catch (e) { /* keep default text */ }
-        return { ok: false, error: text };
-      }
-      if (data && data.error) return { ok: false, error: data.error };
+      const { error } = await _supabase.from('admins').insert({
+        full_name: body.full_name,
+        email: body.email,
+        role: body.role,
+        is_active: true
+      });
+      
+      if (error) return { ok: false, error: error.message };
       return { ok: true };
     }
 
@@ -184,7 +210,6 @@
       const { data: { session } } = await _supabase.auth.getSession();
       if (!session) { window.location.href = 'admin_login.html'; return; }
       currentUserId = session.user.id;
-      document.getElementById('adminEmail').textContent = session.user.email;
 
       const { data: me } = await _supabase.from('admins').select('role').eq('user_id', currentUserId).maybeSingle();
       if (!me || me.role !== 'admin') { window.location.href = 'admin_dashboard.html'; return; }
@@ -195,24 +220,23 @@
     async function loadList() {
       const { data, error } = await _supabase
         .from('admins')
-        .select('user_id, full_name, email, role')
+        .select('user_id, full_name, email, role, is_active')
         .order('created_at', { ascending: true });
 
       if (error) {
-        adminRows.innerHTML = `<tr><td colspan="4" class="p-6 text-center text-[#DC3545]">Unable to load the list.</td></tr>`;
+        adminRows.innerHTML = `<tr><td colspan="5" class="p-6 text-center text-[#DC3545]">Unable to load the list.</td></tr>`;
         return;
       }
       allAdmins = data || [];
       renderList();
     }
 
-    // Shows the list, filtered by the search box and the role filter
     function renderList() {
       const q = document.getElementById('fSearch').value.trim().toLowerCase();
       const roleFilter = document.getElementById('fRoleFilter').value;
 
       if (allAdmins.length === 0) {
-        adminRows.innerHTML = `<tr><td colspan="4" class="p-6 text-center text-[#4A5372]">No admins yet.</td></tr>`;
+        adminRows.innerHTML = `<tr><td colspan="5" class="p-6 text-center text-[#4A5372]">No admins yet.</td></tr>`;
         return;
       }
 
@@ -222,26 +246,60 @@
       );
 
       if (rows.length === 0) {
-        adminRows.innerHTML = `<tr><td colspan="4" class="p-6 text-center text-[#4A5372]">No accounts match your search or filter.</td></tr>`;
+        adminRows.innerHTML = `<tr><td colspan="5" class="p-6 text-center text-[#4A5372]">No accounts match your search or filter.</td></tr>`;
         return;
       }
 
       adminRows.innerHTML = rows.map(a => {
         const isMe = a.user_id === currentUserId;
+        const isActive = a.is_active !== false; 
         const noRole = !a.role ? '<option value="" selected>No role yet</option>' : '';
         const opts = Object.entries(ROLE_LABELS)
           .map(([v, label]) => `<option value="${v}" ${a.role === v ? 'selected' : ''}>${label}</option>`)
           .join('');
+          
+        const statusBadge = isActive 
+            ? `<span class="px-2 py-1 bg-green-100 text-green-700 rounded-full text-xs font-semibold">Active</span>`
+            : `<span class="px-2 py-1 bg-red-100 text-red-700 rounded-full text-xs font-semibold">Inactive</span>`;
+
+        // ICON BUTTONS with Tooltips
+        let actionBtn = '';
+        if (isMe) {
+            actionBtn = `<span class="text-xs text-gray-400 italic">—</span>`;
+        } else if (isActive) {
+            actionBtn = `
+              <div class="tooltip-wrap">
+                <button class="icon-btn deactivate" data-action="deactivate" data-id="${a.user_id}">
+                  <!-- USER WITH SLASH ICON -->
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                  </svg>
+                </button>
+                <span class="tooltip-text">Deactivate</span>
+              </div>`;
+        } else {
+            actionBtn = `
+              <div class="tooltip-wrap">
+                <button class="icon-btn activate" data-action="activate" data-id="${a.user_id}">
+                  <!-- USER WITH CHECK ICON -->
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                  </svg>
+                </button>
+                <span class="tooltip-text">Reactivate</span>
+              </div>`;
+        }
+
         return `
-          <tr class="border-t border-[#EEF1F7]">
+          <tr class="border-t border-[#EEF1F7] ${isActive ? '' : 'bg-gray-50 opacity-75'}">
             <td class="p-3 font-medium whitespace-nowrap">${esc(a.full_name || '—')}${isMe ? ' <span class="text-xs text-[#9AA3B5]">(you)</span>' : ''}</td>
             <td class="p-3 text-[#4A5372]">${esc(a.email || '—')}</td>
             <td class="p-3">
-              <select class="field !w-auto min-w-[130px] !py-1.5 !text-[13px]" data-role-for="${a.user_id}" ${isMe ? 'disabled' : ''}>${noRole}${opts}</select>
+              <select class="field !w-auto min-w-[130px] !py-1.5 !text-[13px]" data-role-for="${a.user_id}" ${isMe || !isActive ? 'disabled' : ''}>${noRole}${opts}</select>
             </td>
-            <td class="p-3 text-right">
-              <button class="btn-ghost whitespace-nowrap" data-remove="${a.user_id}" ${isMe ? 'disabled' : ''}>Remove access</button>
-            </td>
+            <td class="p-3">${statusBadge}</td>
+            <td class="p-3 text-center">${actionBtn}</td>
           </tr>`;
       }).join('');
     }
@@ -264,30 +322,42 @@
 
       if (res.ok) {
         closeAdd();
-        showMsg(listMsg, 'Account created. Give the temporary password to the staff in person.', true);
+        showMsg(listMsg, 'Account created successfully. Give the temporary password to the staff in person.', true);
         loadList();
       } else {
         showMsg(addMsg, res.error, false);
       }
     });
 
-    // Change role
     adminRows.addEventListener('change', async (e) => {
       const sel = e.target.closest('select[data-role-for]');
       if (!sel || !sel.value) return;
-      const res = await callManage({ action: 'set_role', user_id: sel.dataset.roleFor, role: sel.value });
-      showMsg(listMsg, res.ok ? 'Role updated.' : res.error, res.ok);
-      if (!res.ok) loadList();
+      
+      const { error } = await _supabase.from('admins').update({ role: sel.value }).eq('user_id', sel.dataset.roleFor);
+      showMsg(listMsg, error ? error.message : 'Role updated.', !error);
+      if (error) loadList();
     });
 
-    // Remove access
     adminRows.addEventListener('click', async (e) => {
-      const btn = e.target.closest('button[data-remove]');
+      const btn = e.target.closest('button[data-action]');
       if (!btn) return;
-      if (!confirm('Remove this person\'s admin access? The account is kept, but they can no longer sign in to the admin site.')) return;
-      const res = await callManage({ action: 'remove', user_id: btn.dataset.remove });
-      showMsg(listMsg, res.ok ? 'Access removed.' : res.error, res.ok);
-      loadList();
+      
+      const action = btn.dataset.action;
+      const userId = btn.dataset.id;
+
+      if (action === 'deactivate') {
+        if (!confirm('Are you sure you want to deactivate this account? They will no longer be able to log in, but their history will be kept.')) return;
+        const { error } = await _supabase.from('admins').update({ is_active: false }).eq('user_id', userId);
+        showMsg(listMsg, error ? error.message : 'Account deactivated.', !error);
+        loadList();
+      } 
+      
+      if (action === 'activate') {
+        if (!confirm('Reactivate this account?')) return;
+        const { error } = await _supabase.from('admins').update({ is_active: true }).eq('user_id', userId);
+        showMsg(listMsg, error ? error.message : 'Account reactivated.', !error);
+        loadList();
+      }
     });
 
     document.getElementById('fSearch').addEventListener('input', renderList);
