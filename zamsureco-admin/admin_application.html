@@ -421,6 +421,8 @@
       return (isRecon(a) ? RECON_NEXT : (isTransfer(a) ? TRANSFER_NEXT : NEXT_STEP))[a.status || 'Pending'] || '—';
     };
     const FINISHED = ['Energized', 'Reconnected', 'Transferred', 'Rejected'];
+    // Only one PMES venue, so it is the default for every schedule
+    const DEFAULT_PMES_VENUE = 'ZAMSURECO Main Office';
 
     const NEXT_STEP = {
       'Pending':                'Set PMES schedule',
@@ -1019,7 +1021,7 @@
             ${hint ? `<p class="text-xs text-ink-700 mb-3">PMES for ${escapeHtml(app.connection_type)}: <b>${escapeHtml(hint)}</b></p>` : ''}
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div><label class="text-xs font-medium text-ink-700">Date &amp; time</label><input id="pmesDate" type="datetime-local" class="field mt-1" min="${nowLocalInput()}" value="${toLocalInput(app.pmes_schedule)}"></div>
-              <div><label class="text-xs font-medium text-ink-700">Venue</label><input id="pmesVenue" type="text" class="field mt-1" placeholder="e.g. ZAMSURECO II Ipil Office" value="${escapeHtml(app.pmes_venue || '')}"></div>
+              <div><label class="text-xs font-medium text-ink-700">Venue</label><input id="pmesVenue" type="text" class="field mt-1" placeholder="e.g. ZAMSURECO II Ipil Office" value="${escapeHtml(app.pmes_venue || DEFAULT_PMES_VENUE)}"></div>
             </div>
             <button class="btn-primary mt-3" onclick="actSetPmes()">Save PMES schedule</button>`);
 
@@ -1510,12 +1512,12 @@
       pendingResched = false;
       // The notification shows the same date, time and venue the admin set
       const when = new Date(date).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' });
-      const where = val('pmesVenue');
+      const where = val('pmesVenue') || DEFAULT_PMES_VENUE;
       const place = where ? ` at ${where}` : '';
       const notice = isResched
         ? ['PMES rescheduled', `Your PMES was changed to ${when}${place}. Please follow the new schedule.`]
         : ['PMES scheduled', `Your PMES is on ${when}${place}.`];
-      updateApp({ pmes_schedule: fromLocalInput(date), pmes_venue: val('pmesVenue') || null, status: 'PMES Scheduled' },
+      updateApp({ pmes_schedule: fromLocalInput(date), pmes_venue: val('pmesVenue') || DEFAULT_PMES_VENUE, status: 'PMES Scheduled' },
         'PMES schedule saved. The applicant can now see it in the app.',
         notice);
     }
