@@ -6,6 +6,7 @@
 <title>ZAMSURECO II — Grid &amp; Poles</title>
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/exifr@7.1.3/dist/full.umd.js"></script>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="theme.js"></script>
@@ -160,7 +161,6 @@
       </div>
       <div class="flex items-center space-x-2">
         <span class="h-2.5 w-2.5 rounded-full bg-ok-600 pulse-dot"></span>
-        <span class="text-xs bg-white text-navy-700 px-3 py-1.5 rounded font-medium border border-line num">Ipil Grid Connected</span>
       </div>
     </nav>
 
@@ -180,6 +180,11 @@
               </svg>
               All poles
             </button>
+            <button id="templateBtn" type="button" class="text-xs font-semibold text-navy-700 underline px-2">Download template</button>
+            <button id="importCsvBtn" type="button" class="bg-white border border-navy-700 text-navy-700 px-4 py-2 rounded-lg text-xs font-semibold transition hover:bg-slate-50">Import CSV</button>
+            <input id="csvFile" type="file" accept=".csv,text/csv" class="hidden">
+            <button id="bulkGpsBtn" type="button" class="bg-navy-700 hover:bg-navy-800 text-white px-4 py-2 rounded-lg text-xs font-semibold transition">Bulk Import GPS Photos</button>
+            <input id="gpsPhotos" type="file" accept="image/*" multiple class="hidden">
             <button id="openAddModalBtn" class="bg-yellow-500 hover:bg-yellow-400 text-navy-900 px-4 py-2 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 shadow-sm">
               <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
@@ -287,6 +292,7 @@
           <label class="block text-xs font-medium text-navy-700 mb-1.5">Photo (optional)</label>
           <input type="file" id="newPhoto" accept="image/*" class="cell-input">
           <p class="text-[11px] text-ink-700 mt-1">Puwedeng iwan na blangko at lagyan ng litrato sa susunod.</p>
+          <p id="gpsMsg" class="hidden text-[11px] font-semibold mt-1"></p>
         </div>
 
         <div class="md:col-span-2 flex items-center gap-3 flex-wrap pt-2 border-t border-line">
@@ -331,6 +337,48 @@
             <tr><td colspan="6" class="p-8 text-center text-ink-700 font-medium">Loading poles...</td></tr>
           </tbody>
         </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bulk Import GPS Photos Modal -->
+  <div id="bulkModal" class="hidden fixed inset-0 z-[600] items-center justify-center p-4" style="background:rgba(11,21,85,0.45)">
+    <div class="bg-white rounded-lg border border-line shadow-2xl w-full max-w-6xl max-h-[90vh] flex flex-col">
+      <div class="px-6 pt-6 pb-4 border-b border-line flex items-start justify-between gap-3">
+        <div>
+          <h3 class="text-base font-semibold text-navy-900">Bulk import from GPS photos</h3>
+          <p id="bulkSummary" class="text-xs text-ink-700 mt-0.5"></p>
+        </div>
+        <button id="closeBulkBtn" class="text-ink-700 hover:text-navy-900 hover:bg-paper-100 rounded w-8 h-8 flex items-center justify-center transition flex-shrink-0" aria-label="Close">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <div class="overflow-auto flex-1">
+        <table class="w-full text-left border-collapse">
+          <thead class="sticky top-0 z-10">
+            <tr class="bg-paper-100 text-navy-700 text-xs font-medium border-b border-line">
+              <th class="p-3 text-center">Import</th>
+              <th class="p-3">Photo</th>
+              <th class="p-3">Pole code</th>
+              <th class="p-3">Latitude, Longitude</th>
+              <th class="p-3">Taken</th>
+              <th class="p-3">Type</th>
+              <th class="p-3">Slots</th>
+              <th class="p-3 text-center">Energized</th>
+              <th class="p-3">Note</th>
+            </tr>
+          </thead>
+          <tbody id="bulkBody" class="divide-y divide-line text-sm"></tbody>
+        </table>
+      </div>
+      <div class="px-6 py-4 border-t border-line flex items-center justify-between gap-3 flex-wrap">
+        <span id="bulkProgress" class="text-xs font-semibold text-navy-700"></span>
+        <div class="flex items-center gap-2">
+          <button id="bulkCancelBtn" class="bg-white border border-line hover:bg-paper-100 text-navy-800 px-4 py-2 rounded-md text-sm font-semibold">Cancel</button>
+          <button id="bulkImportBtn" class="bg-navy-700 hover:bg-navy-800 text-white px-5 py-2 rounded-md text-sm font-semibold disabled:opacity-50">Import</button>
+        </div>
       </div>
     </div>
   </div>
@@ -602,6 +650,335 @@
       if (pickingLocation) stopPicking();
     }
 
+    // --- CSV import: upload many poles at once ---
+    const CSV_HEADERS = ['pole_code', 'pole_type', 'is_energized', 'available_slots', 'latitude', 'longitude'];
+
+    function csvSplit(line) {
+      const out = []; let cur = '', quoted = false;
+      for (const ch of line) {
+        if (ch === '"') quoted = !quoted;
+        else if (ch === ',' && !quoted) { out.push(cur); cur = ''; }
+        else cur += ch;
+      }
+      out.push(cur);
+      return out.map(v => v.trim());
+    }
+
+    function setCsvMsg(text, ok) {
+      const el = document.getElementById('csvMsg');
+      el.className = 'fixed bottom-6 left-6 z-[700] max-w-md px-4 py-3 rounded-lg shadow-lg text-sm font-semibold ' +
+        (ok ? 'bg-ok-100 text-ok-600' : 'bg-danger-100 text-danger-600');
+      el.textContent = text;
+      el.style.display = 'block';
+      clearTimeout(el._t);
+      el._t = setTimeout(() => { el.style.display = 'none'; }, 8000);
+    }
+
+    function downloadTemplate() {
+      const sample = 'pole_code,pole_type,is_energized,available_slots,latitude,longitude\n' +
+        'POLE-101,Sub-line,yes,3,0.0000,0.0000\n' +
+        'POLE-102,Main Line,no,0,0.0000,0.0000\n';
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([sample], { type: 'text/csv' }));
+      a.download = 'poles_template.csv';
+      a.click();
+    }
+
+    document.getElementById('templateBtn').addEventListener('click', downloadTemplate);
+    document.getElementById('importCsvBtn').addEventListener('click', () => document.getElementById('csvFile').click());
+
+    document.getElementById('csvFile').addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      e.target.value = '';
+      if (!file) return;
+
+      const lines = (await file.text()).split(/\r?\n/).filter(l => l.trim() !== '');
+      if (lines.length < 2) { setCsvMsg('The file has no poles. Download the template and add at least one row.', false); return; }
+
+      const header = csvSplit(lines[0]).map(h => h.toLowerCase());
+      const missing = CSV_HEADERS.filter(h => !header.includes(h));
+      if (missing.length) { setCsvMsg('Missing column(s): ' + missing.join(', ') + '. Use the template.', false); return; }
+
+      const idx = Object.fromEntries(CSV_HEADERS.map(h => [h, header.indexOf(h)]));
+      const existing = new Set(poles.map(p => (p.pole_code || '').toUpperCase()));
+      const seen = new Set();
+      const rows = [], errors = [];
+
+      lines.slice(1).forEach((line, i) => {
+        const v = csvSplit(line);
+        const n = i + 2;
+        const code = (v[idx.pole_code] || '').toUpperCase();
+        const type = v[idx.pole_type] || 'Sub-line';
+        const lat = parseFloat(v[idx.latitude]);
+        const lng = parseFloat(v[idx.longitude]);
+        const slots = parseInt(v[idx.available_slots], 10);
+        const energized = ['yes', 'y', 'true', '1', ''].includes((v[idx.is_energized] || 'yes').toLowerCase());
+
+        if (!code) errors.push(`Row ${n}: pole_code is required`);
+        else if (existing.has(code)) errors.push(`Row ${n}: ${code} already exists`);
+        else if (seen.has(code)) errors.push(`Row ${n}: ${code} is repeated in the file`);
+        else if (isNaN(lat) || isNaN(lng)) errors.push(`Row ${n}: latitude and longitude must be numbers`);
+        else if (!['Main Line', 'Sub-line'].includes(type)) errors.push(`Row ${n}: pole_type must be Main Line or Sub-line`);
+        else {
+          seen.add(code);
+          rows.push({ pole_code: code, pole_type: type, is_energized: energized,
+                      available_slots: isNaN(slots) ? 0 : slots, latitude: lat, longitude: lng });
+        }
+      });
+
+      // All or nothing: a bad row stops the whole import so nothing half-loads
+      if (errors.length) {
+        setCsvMsg('Not imported. Fix these rows: ' + errors.slice(0, 4).join('; ') + (errors.length > 4 ? ' ...' : ''), false);
+        return;
+      }
+
+      const { error } = await _supabase.from('poles').insert(rows);
+      if (error) { setCsvMsg('Error: ' + friendlyError(error), false); return; }
+      setCsvMsg(`Imported ${rows.length} poles.`, true);
+      loadPoles();
+    });
+
+    /* ---------- GPS photo helpers (Auto-fill + Bulk import) ---------- */
+    const DUP_M = 20;
+    const bulkModal = document.getElementById('bulkModal');
+    let bulkRows = [];
+
+    async function readGps(file) {
+      try {
+        const g = await exifr.gps(file);
+        if (g && Number.isFinite(g.latitude) && Number.isFinite(g.longitude)) return g;
+      } catch (err) { console.warn('EXIF read failed:', err); }
+      return null;
+    }
+
+    async function readTaken(file) {
+      try {
+        const t = await exifr.parse(file, ['DateTimeOriginal']);
+        return t?.DateTimeOriginal || null;
+      } catch (err) { return null; }
+    }
+
+    function fmtTaken(d) {
+      return d.toLocaleString('en-PH', { timeZone: 'Asia/Manila', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+    }
+
+    function nextPoleNumber() {
+      const nums = poles.map(p => { const m = /^POLE-(\d+)$/i.exec(p.pole_code || ''); return m ? parseInt(m[1], 10) : 0; });
+      return Math.max(0, ...nums) + 1;
+    }
+
+    // Upgrade 1: punuan ang lat/lng kapag may GPS ang napiling litrato
+    document.getElementById('newPhoto').addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      const msg = document.getElementById('gpsMsg');
+      msg.classList.add('hidden');
+      if (!file) return;
+      const gps = await readGps(file);
+      if (gps) {
+        setNewPoleLocation(gps.latitude, gps.longitude);
+        msg.className = 'text-[11px] font-semibold mt-1 text-ok-600';
+        msg.textContent = '✓ GPS coordinates extracted from photo';
+      } else {
+        msg.className = 'text-[11px] font-semibold mt-1 text-danger-600';
+        msg.textContent = 'Walang GPS sa litratong ito. Pumili sa mapa.';
+      }
+    });
+
+    // Upgrade 2: Bulk Import GPS Photos
+    function openBulk() { bulkModal.classList.remove('hidden'); bulkModal.classList.add('flex'); }
+
+    function closeBulk() {
+      if (document.getElementById('bulkImportBtn').disabled && document.getElementById('bulkProgress').textContent) return; // habang nag-iimport
+      bulkModal.classList.add('hidden');
+      bulkModal.classList.remove('flex');
+      bulkRows.forEach(r => URL.revokeObjectURL(r.thumb));
+      bulkRows = [];
+    }
+
+    function renumberBulk() {
+      let n = nextPoleNumber();
+      bulkRows.forEach(r => {
+        r.code = (r.gps && r.include) ? 'POLE-' + String(n++).padStart(3, '0') : null;
+      });
+    }
+
+    async function readBulkFiles(files) {
+      const items = [];
+      for (const file of files) {
+        const [gps, when] = await Promise.all([readGps(file), readTaken(file)]);
+        items.push({ file, gps, when: when || new Date(file.lastModified) });
+      }
+      items.sort((a, b) => a.when - b.when); // sunod-sunod ayon sa oras ng pagkuha
+
+      bulkRows = items.map(it => ({
+        file: it.file,
+        gps: it.gps,
+        thumb: URL.createObjectURL(it.file),
+        takenLabel: fmtTaken(it.when),
+        type: 'Sub-line',
+        slots: 5,
+        energized: true,
+        include: !!it.gps,
+        warn: false,
+        dupNote: '',
+        code: null,
+      }));
+
+      // Huwag isama ang poste na masyadong malapit sa existing o sa naunang litrato
+      bulkRows.forEach((r, i) => {
+        if (!r.gps) return;
+        const near = poles.find(p => metersBetween(r.gps, p) <= DUP_M);
+        const earlier = bulkRows.slice(0, i).find(o => o.gps && metersBetween(r.gps, o.gps) <= DUP_M);
+        if (near || earlier) {
+          r.include = false;
+          r.warn = true;
+          r.dupNote = near
+            ? `Malapit sa ${near.pole_code} (${Math.round(metersBetween(r.gps, near))} m). Hindi isasama.`
+            : 'Malapit sa naunang litrato sa listahan. Hindi isasama.';
+        }
+      });
+
+      renumberBulk();
+      renderBulk();
+    }
+
+    function bulkToggle(i, checked) {
+      bulkRows[i].include = checked;
+      renumberBulk();
+      renderBulk();
+    }
+
+    function bulkEdit(i, field, value) {
+      bulkRows[i][field] = value;
+    }
+
+    function renderBulk() {
+      const body = document.getElementById('bulkBody');
+      body.innerHTML = bulkRows.map((r, i) => {
+        const codeCell = r.code ? `<span class="font-semibold num">${r.code}</span>` : `<span class="text-ink-700">—</span>`;
+        const coords = r.gps ? `${r.gps.latitude.toFixed(6)}, ${r.gps.longitude.toFixed(6)}` : '—';
+        const note = r.gps ? r.dupNote : 'Walang GPS. Hindi isasama.';
+        const slotsVal = Number.isNaN(r.slots) ? '' : r.slots;
+        return `<tr class="${r.gps ? '' : 'opacity-60'}">
+          <td class="p-3 text-center"><input type="checkbox" class="w-4 h-4 accent-green-700 cursor-pointer" ${r.include ? 'checked' : ''} ${r.gps ? '' : 'disabled'} onchange="bulkToggle(${i}, this.checked)"></td>
+          <td class="p-3"><img src="${r.thumb}" alt="" class="w-16 h-12 object-cover rounded"></td>
+          <td class="p-3">${codeCell}</td>
+          <td class="p-3 text-xs num text-ink-700">${coords}</td>
+          <td class="p-3 text-xs text-ink-700">${escapeHtml(r.takenLabel)}</td>
+          <td class="p-3"><select class="cell-input" onchange="bulkEdit(${i}, 'type', this.value)">
+            <option value="Main Line" ${r.type === 'Main Line' ? 'selected' : ''}>Main Line</option>
+            <option value="Sub-line" ${r.type === 'Sub-line' ? 'selected' : ''}>Sub-line</option>
+          </select></td>
+          <td class="p-3"><input type="number" min="0" value="${slotsVal}" class="cell-input num" oninput="bulkEdit(${i}, 'slots', parseInt(this.value, 10))"></td>
+          <td class="p-3 text-center"><input type="checkbox" class="w-4 h-4 accent-green-700 cursor-pointer" ${r.energized ? 'checked' : ''} onchange="bulkEdit(${i}, 'energized', this.checked)"></td>
+          <td class="p-3 text-xs ${r.warn ? 'text-danger-600 font-semibold' : 'text-ink-700'}">${escapeHtml(note)}</td>
+        </tr>`;
+      }).join('');
+      updateBulkSummary();
+    }
+
+    function updateBulkSummary() {
+      const total = bulkRows.length;
+      const picked = bulkRows.filter(r => r.include && r.gps).length;
+      const btn = document.getElementById('bulkImportBtn');
+      document.getElementById('bulkSummary').textContent = total
+        ? `${total} litrato · ${picked} ii-import · ${total - picked} hindi isasama`
+        : '';
+      btn.textContent = `Import ${picked} pole${picked === 1 ? '' : 's'}`;
+      btn.disabled = picked === 0;
+      document.getElementById('bulkProgress').textContent = '';
+    }
+
+    // Pinaliit ang litrato bago i-upload para mabilis sa phone
+    async function shrinkImage(file, maxSide = 1280) {
+      const url = URL.createObjectURL(file);
+      try {
+        const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+        const scale = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
+        const c = document.createElement('canvas');
+        c.width = Math.round(img.naturalWidth * scale);
+        c.height = Math.round(img.naturalHeight * scale);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        return await new Promise(res => c.toBlob(res, 'image/jpeg', 0.82));
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    }
+
+    async function importBulk() {
+      const btn = document.getElementById('bulkImportBtn');
+      const progress = document.getElementById('bulkProgress');
+      const chosen = bulkRows.filter(r => r.include && r.gps && r.code);
+      if (!chosen.length) { toast('Walang napiling poste na ii-import.', false); return; }
+
+      const badSlots = chosen.find(r => !Number.isInteger(r.slots) || r.slots < 0);
+      if (badSlots) { toast(`Available slots ng ${badSlots.code} ay dapat whole number na 0 pataas.`, false); return; }
+
+      const existing = new Set(poles.map(p => (p.pole_code || '').toUpperCase()));
+      if (chosen.some(r => existing.has(r.code))) { toast('May code na nagamit na. I-reload ang page at subukan ulit.', false); return; }
+
+      btn.disabled = true;
+      let photoFails = 0;
+      const payload = [];
+
+      for (let i = 0; i < chosen.length; i++) {
+        const r = chosen[i];
+        progress.textContent = `Uploading photo ${i + 1} of ${chosen.length}...`;
+        let photo_url = null;
+        try {
+          const blob = (await shrinkImage(r.file)) || r.file;
+          const path = `${r.code}.jpg`;
+          const { error: upErr } = await _supabase.storage.from('pole-image').upload(path, blob, { upsert: true, contentType: 'image/jpeg' });
+          if (upErr) throw upErr;
+          photo_url = _supabase.storage.from('pole-image').getPublicUrl(path).data.publicUrl;
+        } catch (err) {
+          photoFails++;
+        }
+        payload.push({
+          pole_code: r.code,
+          pole_type: r.type,
+          is_energized: r.energized,
+          available_slots: r.slots,
+          latitude: Number(r.gps.latitude.toFixed(6)),
+          longitude: Number(r.gps.longitude.toFixed(6)),
+          photo_url,
+        });
+      }
+
+      progress.textContent = 'Saving poles...';
+      const { error } = await _supabase.from('poles').insert(payload);
+      if (error) {
+        progress.textContent = '';
+        btn.disabled = false;
+        toast('Error: ' + friendlyError(error), false);
+        return;
+      }
+
+      bulkRows.forEach(r => URL.revokeObjectURL(r.thumb));
+      bulkRows = [];
+      bulkModal.classList.add('hidden');
+      bulkModal.classList.remove('flex');
+      progress.textContent = '';
+      btn.disabled = false;
+      toast(`Imported ${payload.length} poles.` + (photoFails ? ` ${photoFails} litrato ang hindi na-upload.` : ''), photoFails === 0);
+      loadPoles();
+    }
+
+    document.getElementById('bulkGpsBtn').addEventListener('click', () => document.getElementById('gpsPhotos').click());
+    document.getElementById('gpsPhotos').addEventListener('change', async (e) => {
+      const files = Array.from(e.target.files || []);
+      e.target.value = '';
+      if (!files.length) return;
+      openBulk();
+      document.getElementById('bulkBody').innerHTML = `<tr><td colspan="9" class="p-8 text-center text-ink-700 font-medium">Binabasa ang ${files.length} litrato...</td></tr>`;
+      document.getElementById('bulkImportBtn').disabled = true;
+      await readBulkFiles(files);
+    });
+    document.getElementById('closeBulkBtn').addEventListener('click', closeBulk);
+    document.getElementById('bulkCancelBtn').addEventListener('click', closeBulk);
+    document.getElementById('bulkImportBtn').addEventListener('click', importBulk);
+    bulkModal.addEventListener('click', (e) => { if (e.target === bulkModal) closeBulk(); });
+
     document.getElementById('openAddModalBtn').addEventListener('click', openAddModal);
     document.getElementById('closeAddModalBtn').addEventListener('click', closeAddModal);
 
@@ -633,6 +1010,7 @@
       if (e.key !== 'Escape') return;
       if (!addModal.classList.contains('hidden')) closeAddModal();
       if (!manageModal.classList.contains('hidden')) closeManageModal();
+      if (!bulkModal.classList.contains('hidden')) closeBulk();
     });
 
     async function loadPoles() {
@@ -830,6 +1208,7 @@
       document.getElementById('addPoleForm').reset();
       document.getElementById('newSlots').value = 5;
       document.getElementById('newEnergized').checked = true;
+      document.getElementById('gpsMsg').classList.add('hidden');
       if (newPoleMarker) { newPoleMarker.remove(); newPoleMarker = null; }
       loadPoles();
       closeAddModal();
@@ -837,5 +1216,6 @@
   </script>
 
   <script src="sidebar.js"></script>
+  <div id="csvMsg" style="display:none"></div>
 </body>
 </html>
