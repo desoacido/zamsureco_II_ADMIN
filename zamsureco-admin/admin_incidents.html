@@ -451,6 +451,7 @@
               <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/></svg>
               <span id="mRouteLabel">Open route for the crew (Google Maps)</span>
             </a>
+            <p id="mRouteInfo" class="text-xs text-ink-700 mt-1"></p>
           </div>
         </div>
 
@@ -649,6 +650,28 @@
         const parts = String((data && data.value) || '').split(',').map(v => Number(v.trim()));
         if (parts.length === 2 && parts.every(v => !isNaN(v) && v !== 0)) office = parts;
       } catch (_) {}
+    }
+
+    // Ruta mula sa opisina papunta sa incident (OSRM, libre, sumusunod sa kalsada)
+    let routeToken = 0;
+    async function drawOfficeRoute(from, to) {
+      const token = ++routeToken;
+      const info = document.getElementById('mRouteInfo');
+      info.textContent = 'Loading route from the office...';
+      try {
+        const url = `https://router.project-osrm.org/route/v1/driving/${from[1]},${from[0]};${to[1]},${to[0]}?overview=full&geometries=geojson`;
+        const res = await fetch(url);
+        const json = await res.json();
+        if (token !== routeToken) return;
+        if (!json.routes || !json.routes.length) throw new Error('no route');
+        const rt = json.routes[0];
+        L.polyline(rt.geometry.coordinates.map(c => [c[1], c[0]]), { color: '#1A2B9E', weight: 4, opacity: 0.85 }).addTo(modalLayer);
+        L.circleMarker(from, { radius: 6, color: '#fff', weight: 2, fillColor: '#0D2E63', fillOpacity: 1 }).addTo(modalLayer).bindTooltip('Office');
+        info.textContent = `Route from the office: ${(rt.distance / 1000).toFixed(2)} km · about ${Math.max(1, Math.round(rt.duration / 60))} min by car`;
+      } catch (_) {
+        if (token !== routeToken) return;
+        info.textContent = 'Route not available right now. Use the Google Maps link.';
+      }
     }
 
     async function loadPoles() {
@@ -1126,8 +1149,9 @@
       const route = document.getElementById('mRoute');
       if (!hasPoint(r)) {
         document.getElementById('modalMap').classList.add('hidden');
-        nearestBox.innerHTML = '<span class="text-ink-700">No map pin. Use the address given to locate the incident.</span>';
+        nearestBox.innerHTML = '<span class="text-ink-700">No map pin. Use the address above to locate the incident.</span>';
         route.classList.add('hidden');
+        document.getElementById('mRouteInfo').textContent = '';
         return;
       }
 
@@ -1146,6 +1170,9 @@
         modalMap.setView(here, 17);
         nearestBox.innerHTML = '';
       }
+
+      if (office) drawOfficeRoute(office, here);
+      else document.getElementById('mRouteInfo').textContent = 'Office location is not set in system settings.';
 
       const origin = office ? `&origin=${office[0]},${office[1]}` : '';
       route.href = `https://www.google.com/maps/dir/?api=1${origin}&destination=${here[0]},${here[1]}&travelmode=driving`;
