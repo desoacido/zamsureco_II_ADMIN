@@ -604,7 +604,21 @@
     }
 
     function isActive(a) { return !FINISHED.includes(a.status || 'Pending'); }
-    function isFlaggedApp(a) { return !!a.is_flagged || (!!a.nearby_ongoing && a.nearby_ongoing.length > 0); }
+    // A flag stays until the admin marks it reviewed
+    function isFlaggedApp(a) { return !a.flag_reviewed && (!!a.is_flagged || (!!a.nearby_ongoing && a.nearby_ongoing.length > 0)); }
+    async function markFlagReviewed() {
+      if (!current) return;
+      const { data: { session } } = await _supabase.auth.getSession();
+      const { error } = await _supabase.from('service_applications').update({
+        flag_reviewed: true,
+        flag_reviewed_by: session ? session.user.email : null,
+        flag_reviewed_at: new Date().toISOString(),
+      }).eq('id', current.id);
+      if (error) { toast('Error: ' + error.message, false); return; }
+      toast('Marked as reviewed.');
+      await loadCurrent(current.id);
+      fetchApplications();
+    }
     // Distance in meters between two applications' pinned locations
     function distanceM(a, b) {
       if (a.latitude == null || a.longitude == null || b.latitude == null || b.longitude == null) return Infinity;
@@ -1261,6 +1275,8 @@
               ${isFlaggedApp(app) ? `<span class="badge" style="background:#F2E1DF;color:#A33B34">FLAGGED · ${app.nearby_ongoing && app.nearby_ongoing.length ? 'ongoing application within 20 m' : 'needs review'}</span>` : ''}
             </div>
             <p class="text-xs text-ink-700 mt-1 num">${escapeHtml(app.contact_number || '—')} · Applied ${escapeHtml(fmtDate(app.created_at))}</p>
+            ${app.flag_reviewed ? `<p class="text-xs text-ok-600 mt-1">Flag reviewed by ${escapeHtml(app.flag_reviewed_by || 'admin')}</p>` : ''}
+            ${isFlaggedApp(app) ? `<button onclick="markFlagReviewed()" class="mt-2 text-xs font-semibold text-brand-800 bg-brand-100 px-3 py-1.5 rounded-md hover:opacity-80">Mark flag as reviewed</button>` : ''}
             ${app.nearby_ongoing && app.nearby_ongoing.length ? `<p class="text-xs text-danger-600 mt-1">Related ongoing application: ${app.nearby_ongoing.map(d => escapeHtml(d.consumer_name || 'N/A') + ' (' + escapeHtml(d.application_type || '') + ', ' + escapeHtml(d.status || '') + ')').join('; ')}</p>` : ''}
             ${!FINISHED.includes(status) ? `
             <button onclick="document.getElementById('nextStepCard')?.scrollIntoView({behavior:'smooth', block:'start'})"
