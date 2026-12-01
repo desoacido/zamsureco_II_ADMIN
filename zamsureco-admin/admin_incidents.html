@@ -1245,7 +1245,8 @@
       await saveReport({
         status: 'In Progress', assigned_to: crew, etr, dispatched_at: now,
         verification: { ...verifyChecks }, verified_by: adminEmail, verified_at: now,
-      }, `${crew} dispatched. The member can see this in the app.`);
+      
+      }, `${crew} has been dispatched. Status updated to 'In Progress'.`);
     }
 
     async function saveDispatch() {
