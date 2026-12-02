@@ -185,6 +185,18 @@
     </div>
   </div>
 
+  <!-- Confirm modal (replaces the browser confirm) -->
+  <div id="confirmModal" class="fixed inset-0 z-[60] hidden items-center justify-center bg-[#141B3D]/50 p-4">
+    <div class="card w-full max-w-sm p-6 shadow-xl" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle" aria-describedby="confirmMessage">
+      <h2 id="confirmTitle" class="text-base font-semibold text-[#141B3D] mb-2">Are you sure?</h2>
+      <p id="confirmMessage" class="text-sm text-[#4A5372] mb-6"></p>
+      <div class="flex justify-end gap-2">
+        <button type="button" id="confirmCancelBtn" class="btn-outline">Cancel</button>
+        <button type="button" id="confirmOkBtn" class="btn">Confirm</button>
+      </div>
+    </div>
+  </div>
+
   <script src="sidebar.js"></script>
   <script>
     const SUPABASE_URL = 'https://zrnvivattocqvxlxzsld.supabase.co';
@@ -253,6 +265,34 @@
       if (data && data.error) return { ok: false, error: data.error };
       return { ok: true, data };
     }
+
+    // ===== Custom confirm dialog (replaces the browser confirm) =====
+    const confirmModal = $('confirmModal');
+    const confirmOkBtn = $('confirmOkBtn');
+    let confirmResolve = null;
+
+    function confirmDialog({ title, message, okText = 'Confirm', danger = false }) {
+      return new Promise((resolve) => {
+        $('confirmTitle').textContent = title;
+        $('confirmMessage').textContent = message;
+        confirmOkBtn.textContent = okText;
+        confirmOkBtn.style.background = danger ? '#A33B34' : '';
+        confirmResolve = resolve;
+        confirmModal.classList.remove('hidden');
+        confirmModal.classList.add('flex');
+        confirmOkBtn.focus();
+      });
+    }
+
+    function closeConfirm(result) {
+      confirmModal.classList.add('hidden');
+      confirmModal.classList.remove('flex');
+      if (confirmResolve) { confirmResolve(result); confirmResolve = null; }
+    }
+
+    confirmOkBtn.addEventListener('click', () => closeConfirm(true));
+    $('confirmCancelBtn').addEventListener('click', () => closeConfirm(false));
+    confirmModal.addEventListener('click', (e) => { if (e.target === confirmModal) closeConfirm(false); });
 
     async function init() {
       const { data: { session } } = await _supabase.auth.getSession();
@@ -394,7 +434,14 @@
       const question = makeActive
         ? 'Reactivate this account? The staff can sign in again.'
         : 'Deactivate this account? The account and its history are kept, but the staff cannot sign in until it is reactivated.';
-      if (!confirm(question)) return;
+
+      const ok = await confirmDialog({
+        title: makeActive ? 'Reactivate account?' : 'Deactivate account?',
+        message: question,
+        okText: makeActive ? 'Reactivate' : 'Deactivate',
+        danger: !makeActive
+      });
+      if (!ok) return;
 
       const res = await callManage({ action: 'set_active', user_id: selectedId, active: makeActive });
       if (res.ok) {
@@ -411,7 +458,13 @@
       if (!selectedId) return;
       const a = allAdmins.find(x => x.user_id === selectedId);
       if (!a) return;
-      if (!confirm('Reset the password of ' + (a.full_name || 'this staff') + '? A new temporary password will be generated and the old password will stop working.')) return;
+
+      const ok = await confirmDialog({
+        title: 'Reset password of ' + (a.full_name || 'this staff') + '?',
+        message: 'A new temporary password will be generated and the old password will stop working.',
+        okText: 'Reset password'
+      });
+      if (!ok) return;
 
       detailMsg.style.display = 'none';
       hideReset();
@@ -476,8 +529,10 @@
     $('cancelAddBtn').addEventListener('click', closeAdd);
     addModal.addEventListener('click', (e) => { if (e.target === addModal) closeAdd(); });
 
+    // Escape closes the top-most modal first (confirm, then add, then details)
     document.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape') return;
+      if (!confirmModal.classList.contains('hidden')) { closeConfirm(false); return; }
       if (!addModal.classList.contains('hidden')) closeAdd();
       else if (!detailModal.classList.contains('hidden')) closeDetail();
     });
