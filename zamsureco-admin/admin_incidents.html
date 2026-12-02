@@ -68,6 +68,7 @@
 
   /* ===== Map container — fills available space ===== */
   #overviewMap { height: 100%; width: 100%; z-index: 0; isolation: isolate; }
+  #routeMap { height: 55vh; min-height: 260px; width: 100%; z-index: 0; isolation: isolate; }
   #modalMap { height: 260px; width: 100%; border-radius: 6px; z-index: 0; isolation: isolate; }
 
   /* ===== Modern teardrop pin ===== */
@@ -447,10 +448,10 @@
           <div class="space-y-3">
             <div id="modalMap" class="rounded-md border border-line overflow-hidden"></div>
             <div id="mNearest" class="text-sm"></div>
-            <a id="mRoute" target="_blank" rel="noopener" class="inline-flex items-center gap-2 text-sm font-semibold text-brand-700 hover:underline">
+            <button type="button" id="mRoute" class="inline-flex items-center gap-2 text-sm font-semibold text-brand-700 hover:underline">
               <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/></svg>
-              <span id="mRouteLabel">Open route for the crew (Google Maps)</span>
-            </a>
+              <span id="mRouteLabel">View route from the office</span>
+            </button>
             <p id="mRouteInfo" class="text-xs text-ink-700 mt-1"></p>
           </div>
         </div>
@@ -496,6 +497,24 @@
       </div>
 
       <div id="mActions" class="px-4 md:px-6 py-3 bg-paper-50 border-t border-line flex flex-wrap justify-end gap-2 rounded-b-lg flex-shrink-0"></div>
+    </div>
+  </div>
+
+  <!-- ============ Route popup ============ -->
+  <div id="routeModal" class="hidden fixed inset-0 z-[550] items-center justify-center p-3 md:p-4" style="background:rgba(11,21,85,0.55)">
+    <div role="dialog" aria-modal="true" aria-labelledby="routeTitle" class="bg-white rounded-lg shadow-2xl w-full max-w-3xl max-h-[92vh] overflow-y-auto">
+      <div class="px-4 py-3 flex items-center justify-between gap-3 text-white" style="background:#1F3566">
+        <h3 id="routeTitle" class="text-base font-semibold"></h3>
+        <button type="button" class="route-close border border-white/60 rounded-md px-3 py-1.5 text-sm whitespace-nowrap">&#x2715; Close</button>
+      </div>
+      <div class="m-4 p-3 rounded-md border text-sm" style="background:#E3F2FD;border-color:#90CAF9">
+        <div id="routeDest"></div>
+        <div id="routeDistance"></div>
+      </div>
+      <div class="px-4"><div id="routeMap" class="rounded-md border border-line"></div></div>
+      <div class="px-4 py-3 mt-3 border-t border-line flex justify-end">
+        <button type="button" class="route-close bg-white border border-line hover:bg-paper-100 px-4 py-2 rounded-md text-sm font-semibold">Close Map</button>
+      </div>
     </div>
   </div>
 
@@ -678,7 +697,7 @@
         info.textContent = `Route from the office: ${(rt.distance / 1000).toFixed(2)} km · about ${Math.max(1, Math.round(rt.duration / 60))} min by car`;
       } catch (_) {
         if (token !== routeToken) return;
-        info.textContent = 'Route not available right now. Use the Google Maps link.';
+        info.textContent = 'Route not available right now.';
       }
     }
 
@@ -1166,12 +1185,75 @@
       if (office) drawOfficeRoute(office, here);
       else document.getElementById('mRouteInfo').textContent = 'Office location is not set in system settings.';
 
-      const origin = office ? `&origin=${office[0]},${office[1]}` : '';
-      route.href = `https://www.google.com/maps/dir/?api=1${origin}&destination=${here[0]},${here[1]}&travelmode=driving`;
-      document.getElementById('mRouteLabel').textContent = office
-        ? 'Open route from the office (Google Maps)'
-        : 'Open route for the crew (Google Maps)';
       route.classList.remove('hidden');
+    }
+
+    /* ===== Route popup (stays inside the app) ===== */
+    let routeMap = null, routeLayer = null, routePopupToken = 0;
+
+    const isRouteOpen = () => !document.getElementById('routeModal').classList.contains('hidden');
+
+    function closeRoutePopup() {
+      routePopupToken++;
+      const modal = document.getElementById('routeModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    async function openRoutePopup() {
+      if (!current || !hasPoint(current)) return;
+      const token = ++routePopupToken;
+      const here = [Number(current.latitude), Number(current.longitude)];
+      const near = nearestPole(current);
+      // Destination = nearest pole. To drive to the reported location instead, use: const dest = here;
+      const dest = near ? [Number(near.pole.latitude), Number(near.pole.longitude)] : here;
+      const name = near && dest !== here ? (near.pole.pole_code || 'Nearest pole') : 'Reported location';
+      const state = near && dest !== here ? ` (${near.pole.is_energized ? 'Energized' : 'Not energized'})` : '';
+      const info = document.getElementById('routeDistance');
+
+      document.getElementById('routeTitle').textContent = `Route Mapping: ZAMSURECO II Office to ${name}`;
+      document.getElementById('routeDest').textContent = `Destination: ${name}${state}`;
+
+      const modal = document.getElementById('routeModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+
+      if (!routeMap) {
+        routeMap = L.map('routeMap');
+        L.tileLayer('https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png', {
+          attribution: '&copy; OpenStreetMap contributors · style by HOT', maxZoom: 19
+        }).addTo(routeMap);
+        routeLayer = L.layerGroup().addTo(routeMap);
+      }
+      routeMap.invalidateSize();
+      routeLayer.clearLayers();
+
+      const points = office ? [office, here, dest] : [here, dest];
+      routeMap.fitBounds(points, { padding: [50, 50], maxZoom: 18 });
+
+      L.marker(here, { icon: incidentPin(statusOf(current)) }).bindTooltip('Reported location').addTo(routeLayer);
+      if (near) L.marker(dest === here ? [Number(near.pole.latitude), Number(near.pole.longitude)] : dest, { icon: poleIcon(near.pole) })
+        .bindTooltip(escapeHtml(near.pole.pole_code || ''), { permanent: true, direction: 'right', offset: [12, -20] })
+        .addTo(routeLayer);
+
+      if (!office) { info.textContent = 'Office location is not set in system settings.'; return; }
+      L.circleMarker(office, { radius: 8, color: '#fff', weight: 3, fillColor: '#1E88E5', fillOpacity: 1 })
+        .bindTooltip('ZAMSURECO II Office', { permanent: true, direction: 'bottom' })
+        .addTo(routeLayer);
+
+      info.textContent = 'Loading route...';
+      try {
+        const url = `https://router.project-osrm.org/route/v1/driving/${office[1]},${office[0]};${dest[1]},${dest[0]}?overview=full&geometries=geojson`;
+        const json = await (await fetch(url)).json();
+        if (token !== routePopupToken) return;
+        const rt = json.routes[0];
+        const line = L.polyline(rt.geometry.coordinates.map(c => [c[1], c[0]]), { color: '#1E90FF', weight: 7, opacity: 0.9 }).addTo(routeLayer);
+        routeMap.fitBounds(line.getBounds().extend(points), { padding: [50, 50], maxZoom: 18 });
+        info.textContent = `Distance: ${(rt.distance / 1000).toFixed(2)} km (~${Math.max(1, Math.round(rt.duration / 60))} min)`;
+      } catch (_) {
+        if (token !== routePopupToken) return;
+        info.textContent = 'Route not available right now. Please try again.';
+      }
     }
 
     function btn(label, cls, handler) {
@@ -1204,6 +1286,7 @@
     }
 
     function closeReview() {
+      closeRoutePopup();
       const modal = document.getElementById('reviewModal');
       modal.classList.add('hidden');
       modal.classList.remove('flex');
@@ -1308,6 +1391,11 @@
     document.getElementById('mClose').addEventListener('click', closeReview);
     document.getElementById('reviewModal').addEventListener('click', (e) => { if (e.target.id === 'reviewModal') closeReview(); });
 
+    // Route popup
+    document.getElementById('mRoute').addEventListener('click', openRoutePopup);
+    document.querySelectorAll('.route-close').forEach(b => b.addEventListener('click', closeRoutePopup));
+    document.getElementById('routeModal').addEventListener('click', (e) => { if (e.target.id === 'routeModal') closeRoutePopup(); });
+
     // Handle Reject Dropdown Change
     document.getElementById('rejectSelect').addEventListener('change', (e) => {
       const otherInput = document.getElementById('rejectInput');
@@ -1321,7 +1409,10 @@
     });
 
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && current) closeReview();
+      if (e.key === 'Escape') {
+        if (isRouteOpen()) closeRoutePopup();
+        else if (current) closeReview();
+      }
       if (e.key === '/' && document.activeElement?.tagName !== 'INPUT' && document.activeElement?.tagName !== 'TEXTAREA') {
         e.preventDefault();
         document.getElementById('searchInput')?.focus();
