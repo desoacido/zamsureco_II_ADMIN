@@ -186,7 +186,17 @@
           <p class="text-xs text-ink-700">Monthly bills of members, payments, and uploads</p>
         </div>
       </div>
-      <div></div>
+      <!-- Alert bell: overdue and due-soon statements -->
+      <div class="relative" id="alertWrap">
+        <button id="alertBtn" class="btn-ghost relative" style="padding:8px 10px" aria-label="Billing alerts">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
+          <span id="alertCount" class="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-danger-600 text-white text-[11px] font-semibold items-center justify-center" style="display:none">0</span>
+        </button>
+        <div id="alertPanel" class="absolute right-0 mt-2 w-80 bg-white border border-line rounded-lg shadow-xl z-[400] overflow-hidden" style="display:none">
+          <div class="px-4 py-3 border-b border-line text-sm font-semibold text-ink-900">Needs attention</div>
+          <div id="alertList" class="max-h-96 overflow-y-auto"></div>
+        </div>
+      </div>
     </nav>
 
     <!-- ===== Main (flex fill layout) ===== -->
@@ -323,25 +333,32 @@
             </div>
           </div>
 
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 flex-shrink-0">
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 flex-shrink-0">
             <div class="kpi-card" style="--accent:#0D2E63;">
               <div class="kpi-text min-w-0">
                 <span class="kpi-label">Energized accounts</span>
                 <span class="kpi-value" id="accEnergized">–</span>
               </div>
             </div>
-            <div class="kpi-card" style="--accent:#3F7857;">
-              <div class="kpi-text min-w-0">
-                <span class="kpi-label">With statement</span>
-                <span class="kpi-value text-ok-600" id="accWithStmt">–</span>
-                <span class="kpi-sub mt-0.5" id="accBilledTotal"></span>
-              </div>
-            </div>
             <div class="kpi-card" style="--accent:#C28A1A;">
               <div class="kpi-text min-w-0">
-                <span class="kpi-label">Missing statement</span>
-                <span class="kpi-value" id="accMissing">–</span>
-                <span class="kpi-sub mt-0.5">for this month</span>
+                <span class="kpi-label">Unpaid</span>
+                <span class="kpi-value" id="accUnpaid">–</span>
+                <span class="kpi-sub mt-0.5">not yet due</span>
+              </div>
+            </div>
+            <div class="kpi-card" style="--accent:#8A5A12;">
+              <div class="kpi-text min-w-0">
+                <span class="kpi-label">Due soon</span>
+                <span class="kpi-value" id="accDue">–</span>
+                <span class="kpi-sub mt-0.5">within 3 days</span>
+              </div>
+            </div>
+            <div class="kpi-card" style="--accent:#A33B34;">
+              <div class="kpi-text min-w-0">
+                <span class="kpi-label">Overdue</span>
+                <span class="kpi-value text-danger-600" id="accOverdue">–</span>
+                <span class="kpi-sub mt-0.5">subject for disconnection</span>
               </div>
             </div>
           </div>
@@ -352,8 +369,10 @@
               <div class="flex items-center gap-2 flex-wrap">
                 <select id="accFilter" class="field" style="width:auto;min-width:160px">
                   <option value="all">All energized</option>
-                  <option value="missing">Missing statement</option>
-                  <option value="with">With statement</option>
+                  <option value="unpaid">Unpaid</option>
+                  <option value="due">Due soon</option>
+                  <option value="overdue">Overdue</option>
+                  <option value="paid">Paid</option>
                 </select>
                 <div class="relative">
                   <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-700/50" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
@@ -368,11 +387,12 @@
                   <tr>
                     <th class="px-5">Account</th>
                     <th class="px-4">Name</th>
+                    <th class="px-4">Status</th>
                     <th class="px-5 text-right">Action</th>
                   </tr>
                 </thead>
                 <tbody id="accBody" class="divide-y divide-line">
-                  <tr><td colspan="3" class="px-5 py-10 text-center text-ink-700">Loading…</td></tr>
+                  <tr><td colspan="4" class="px-5 py-10 text-center text-ink-700">Loading…</td></tr>
                 </tbody>
               </table>
             </div>
@@ -651,7 +671,7 @@
 
     async function loadAccountsTab() {
       const body = document.getElementById('accBody');
-      body.innerHTML = `<tr><td colspan="3" class="px-5 py-10 text-center text-ink-700">Loading…</td></tr>`;
+      body.innerHTML = `<tr><td colspan="4" class="px-5 py-10 text-center text-ink-700">Loading…</td></tr>`;
 
       const [apps, stmts] = await Promise.all([
         _supabase.from('service_applications')
@@ -689,16 +709,33 @@
       renderAccounts();
     }
 
-    // Billing months from the statements, newest first. The current month is always included.
+    // First billing month shown: August 2026 (test period). Dropdown runs up to the current month.
+    const BILLING_START = '2026-08';
+
+    // Months from start to end (YYYY-MM), newest first
+    function monthsBetween(start, end) {
+      const out = [];
+      let [y, m] = start.split('-').map(Number);
+      const [ey, em] = end.split('-').map(Number);
+      while (y < ey || (y === ey && m <= em)) {
+        out.push(`${y}-${String(m).padStart(2, '0')}`);
+        m++;
+        if (m > 12) { m = 1; y++; }
+      }
+      return out.reverse();
+    }
+
+    // Dropdown: BILLING_START up to the current month (Manila time), newest first
     function fillMonthSelect() {
       const sel = document.getElementById('acctMonth');
       const prev = sel.value;
-      const months = [...new Set(accStatements.map(s => String(s.billing_year_month || '').slice(0, 7)).filter(Boolean))]
-        .sort().reverse();
-      // Default is the latest month that has statements. The current month is used only when there are none.
-      if (!months.length) months.push(new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 7));
+      const nowMonth = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 7);
+      const months = monthsBetween(BILLING_START, nowMonth >= BILLING_START ? nowMonth : BILLING_START);
+      // Default is the latest billing month that has statements, otherwise the newest month in the list
+      const withStmts = new Set(accStatements.map(s => String(s.billing_year_month || '').slice(0, 7)));
+      const latestWithStmt = months.find(m => withStmts.has(m));
       sel.innerHTML = months.map(m => `<option value="${escapeHtml(m)}">${escapeHtml(fmtMonth(m))}</option>`).join('');
-      sel.value = prev && months.includes(prev) ? prev : months[0];
+      sel.value = prev && months.includes(prev) ? prev : (latestWithStmt || months[0]);
     }
 
     function renderAccounts() {
@@ -711,49 +748,60 @@
       const byAcct = {};
       monthStmts.forEach(s => { byAcct[s.acct_no] = s; });
 
-      const rows = energizedAccounts.map(a => ({ ...a, stmt: byAcct[a.account_number] || null }));
-      const withCount = rows.filter(r => r.stmt).length;
-      const billed = monthStmts.reduce((sum, s) => sum + Number(s.total_billed || 0), 0);
+      // State of the selected month's bill: paid, due, overdue, unpaid, or nobill (no bill yet for that month)
+      const accState = (s) => {
+        if (!s) return 'nobill';
+        if (isPaid(s)) return 'paid';
+        if (isOverdue(s)) return 'overdue';
+        if (dueSoon(s)) return 'due';
+        return 'unpaid';
+      };
+
+      const rows = energizedAccounts.map(a => {
+        const stmt = byAcct[a.account_number] || null;
+        return { ...a, stmt, state: accState(stmt) };
+      });
+      const countOf = (st) => rows.filter(r => r.state === st).length;
 
       document.getElementById('accEnergized').textContent = rows.length;
-      document.getElementById('accWithStmt').textContent = withCount;
-      document.getElementById('accBilledTotal').textContent = withCount ? `${peso(billed)} billed` : '';
-      document.getElementById('accMissing').textContent = rows.length - withCount;
+      document.getElementById('accUnpaid').textContent = countOf('unpaid');
+      document.getElementById('accDue').textContent = countOf('due');
+      document.getElementById('accOverdue').textContent = countOf('overdue');
       document.getElementById('accCaption').textContent =
         `${fmtMonth(month)} · ${rows.length} energized account${rows.length === 1 ? '' : 's'}`;
 
       const body = document.getElementById('accBody');
       if (!rows.length) {
-        body.innerHTML = `<tr><td colspan="3" class="px-5 py-10 text-center text-ink-700">No energized accounts yet. Energize an applicant in Applications first.</td></tr>`;
+        body.innerHTML = `<tr><td colspan="4" class="px-5 py-10 text-center text-ink-700">No energized accounts yet. Energize an applicant in Applications first.</td></tr>`;
         return;
       }
 
       const shown = rows.filter(r => {
-        if (filter === 'missing' && r.stmt) return false;
-        if (filter === 'with' && !r.stmt) return false;
+        if (filter !== 'all' && r.state !== filter) return false;
         if (q && !`${r.account_number || ''} ${r.consumer_name || ''}`.toLowerCase().includes(q)) return false;
         return true;
       });
       if (!shown.length) {
-        body.innerHTML = `<tr><td colspan="3" class="px-5 py-10 text-center text-ink-700">No accounts match this filter.</td></tr>`;
+        body.innerHTML = `<tr><td colspan="4" class="px-5 py-10 text-center text-ink-700">No accounts match this filter.</td></tr>`;
         return;
       }
 
-      body.innerHTML = shown.map(r => {
-        const amount = r.stmt
-          ? `<span class="num">${peso(r.stmt.total_billed)}</span>`
-          : `<span class="text-xs text-gold-700 font-medium">No statement</span>`;
-        const due = r.stmt ? fmtDate(r.stmt.due_date) : '—';
-        const status = r.stmt
-          ? statusBadge(r.stmt)
-          : `<span class="inline-block text-xs font-medium px-2 py-0.5 rounded border bg-gold-100 text-gold-700 border-gold-500/40">Missing</span>`;
-        return `
+      // Badge for the account's bill: Paid, Due soon, Overdue (subject for disconnection), Unpaid
+      const accBadge = (s) => {
+        if (!s) return `<span class="text-xs text-ink-700">No bill yet</span>`;
+        if (isPaid(s)) return statusBadge(s);
+        if (isOverdue(s)) return `${statusBadge(s)}<div class="text-[11px] text-danger-600 mt-1">Subject for disconnection</div>`;
+        if (dueSoon(s)) return `<span class="inline-block text-xs font-medium px-2 py-0.5 rounded border bg-gold-100 text-gold-700 border-gold-500/40">Due soon</span>`;
+        return statusBadge(s);
+      };
+
+      body.innerHTML = shown.map(r => `
           <tr class="hover:bg-paper-50">
             <td class="px-5 py-3 num">${escapeHtml(r.account_number)}</td>
             <td class="px-4 py-3">${escapeHtml(r.consumer_name || '—')}</td>
+            <td class="px-4 py-3">${accBadge(r.stmt)}</td>
             <td class="px-5 py-3 text-right"><button class="btn-ghost" data-acc-view="${escapeHtml(r.account_number)}">View</button></td>
-          </tr>`;
-      }).join('');
+          </tr>`).join('');
     }
 
     document.getElementById('acctMonth').addEventListener('change', renderAccounts);
@@ -890,7 +938,58 @@
       renderStatements();
     }
 
+    // ------------------------------------------------------------------
+    // ALERT BELL: overdue and due-soon statements that still need payment
+    // ------------------------------------------------------------------
+    function dueSoon(s) {
+      if (isPaid(s) || !s.due_date) return false;
+      const d = new Date(s.due_date);
+      const today = new Date(); today.setHours(0, 0, 0, 0);
+      const diff = Math.floor((d - today) / 864e5);
+      return !isNaN(d) && diff >= 0 && diff <= 3;
+    }
+
+    function renderAlerts() {
+      const items = [
+        // Only billing months from August 2026 on (older statements are ignored)
+        ...statements.filter(s => String(s.billing_year_month || '').slice(0, 7) >= '2026-08' && isOverdue(s)).map(s => ({ s, kind: 'overdue' })),
+        ...statements.filter(s => String(s.billing_year_month || '').slice(0, 7) >= '2026-08' && dueSoon(s)).map(s => ({ s, kind: 'soon' })),
+      ];
+
+      const count = document.getElementById('alertCount');
+      count.textContent = items.length > 99 ? '99+' : String(items.length);
+      count.style.display = items.length ? 'inline-flex' : 'none';
+
+      document.getElementById('alertList').innerHTML = items.length
+        ? items.map(({ s, kind }) => `
+            <button class="w-full text-left px-4 py-3 border-b border-line hover:bg-paper-50" data-alert-filter="${kind === 'overdue' ? 'overdue' : 'unpaid'}">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-semibold text-sm text-ink-900 truncate">${escapeHtml(s.acct_name || s.acct_no)}</span>
+                <span class="text-xs font-semibold whitespace-nowrap ${kind === 'overdue' ? 'text-danger-600' : 'text-gold-700'}">${kind === 'overdue' ? `Overdue · ${daysOverdue(s)}d` : 'Due soon'}</span>
+              </div>
+              <div class="text-xs text-ink-700 mt-0.5 num">${escapeHtml(s.acct_no)} · due ${fmtDate(s.due_date)} · ${peso(s.total_billed)}</div>
+            </button>`).join('')
+        : `<p class="px-4 py-6 text-sm text-ink-700 text-center">Walang statement na kailangang bantayan.</p>`;
+    }
+
+    document.getElementById('alertBtn').addEventListener('click', (e) => {
+      e.stopPropagation();
+      const p = document.getElementById('alertPanel');
+      p.style.display = p.style.display === 'block' ? 'none' : 'block';
+    });
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('#alertWrap')) document.getElementById('alertPanel').style.display = 'none';
+    });
+    document.getElementById('alertList').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-alert-filter]');
+      if (!btn) return;
+      document.getElementById('alertPanel').style.display = 'none';
+      showTab('statements');
+      setFilter(btn.dataset.alertFilter);
+    });
+
     function renderSummary() {
+      renderAlerts();
       const unpaid = statements.filter(s => !isPaid(s));
       const overdue = statements.filter(isOverdue);
       const paid = statements.filter(isPaid);
