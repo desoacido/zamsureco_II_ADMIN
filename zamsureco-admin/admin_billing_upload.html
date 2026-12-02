@@ -680,8 +680,8 @@
       const prev = sel.value;
       const months = [...new Set(accStatements.map(s => String(s.billing_year_month || '').slice(0, 7)).filter(Boolean))]
         .sort().reverse();
-      const thisMonth = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 7);
-      if (!months.includes(thisMonth)) months.unshift(thisMonth);
+      // Default is the latest month that has statements. The current month is used only when there are none.
+      if (!months.length) months.push(new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 7));
       sel.innerHTML = months.map(m => `<option value="${escapeHtml(m)}">${escapeHtml(fmtMonth(m))}</option>`).join('');
       sel.value = prev && months.includes(prev) ? prev : months[0];
     }
