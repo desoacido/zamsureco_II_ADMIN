@@ -660,7 +660,7 @@
           .not('account_number', 'is', null)
           .order('account_number', { ascending: true }),
         _supabase.from('billing_statements')
-          .select('acct_no, billing_year_month, total_billed, due_date, status'),
+          .select('acct_no, acct_name, address, billing_year_month, total_billed, due_date, status'),
       ]);
 
       if (apps.error || stmts.error) {
@@ -668,8 +668,23 @@
         body.innerHTML = `<tr><td colspan="6" class="px-5 py-10 text-center text-danger-600">Error: ${escapeHtml(err)}</td></tr>`;
         return;
       }
-      energizedAccounts = apps.data || [];
       accStatements = stmts.data || [];
+
+      // Members from the applications, plus accounts that only exist in billing
+      // (statements are only made for energized accounts, so these are energized too)
+      const known = new Set((apps.data || []).map(a => a.account_number));
+      const billingOnly = [...new Map(
+        accStatements
+          .filter(s => s.acct_no && !known.has(s.acct_no))
+          .map(s => [s.acct_no, {
+            account_number: s.acct_no,
+            consumer_name: s.acct_name,
+            address: s.address,
+            status: 'Energized',
+          }])
+      ).values()];
+      energizedAccounts = [...(apps.data || []), ...billingOnly]
+        .sort((a, b) => String(a.account_number).localeCompare(String(b.account_number)));
       fillMonthSelect();
       renderAccounts();
     }
