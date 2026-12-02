@@ -6,7 +6,8 @@
 <title>ZAMSURECO II</title>
 <script src="https://cdn.tailwindcss.com"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script>
   tailwind.config = {
     theme: {
@@ -35,35 +36,52 @@
     <!-- Header / Navbar -->
     <header class="w-full px-8 lg:px-12 py-6 flex justify-between items-center z-10 border-b border-white/10">
       <div class="flex items-center space-x-4">
-        <svg class="w-14 h-14" viewBox="0 0 40 40" fill="none">
-          <circle cx="20" cy="20" r="19" stroke="#F2A93B" stroke-width="1.4" opacity="0.5"/>
-          <path d="M22 4 L10 22 H18 L16 36 L30 16 H21 L22 4Z" fill="#F2A93B"/>
-        </svg>
-        <div>
-          <h1 class="text-2xl md:text-3xl font-display font-bold tracking-wide leading-tight">ZAMSURECO II</h1>
-          <p class="text-xs uppercase tracking-widest text-amber-300 font-semibold mt-0.5">Management Portal</p>
+        <!-- Logo Icon -->
+        <div class="flex-shrink-0">
+          <svg class="w-12 h-12 md:w-14 md:h-14" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="20" cy="20" r="19" stroke="#F2A93B" stroke-width="1.4" opacity="0.6"/>
+            <path d="M22 4 L10 22 H18 L16 36 L30 16 H21 L22 4Z" fill="#F2A93B"/>
+          </svg>
+        </div>
+        <!-- Logo Text -->
+        <div class="flex flex-col justify-center">
+          <h1 class="text-xl md:text-2xl font-display font-bold tracking-tight leading-none">
+            ZAMSURECO II
+          </h1>
+          <p class="text-[10px] md:text-[11px] uppercase tracking-[0.2em] text-amber-300/90 font-semibold mt-1.5">
+            Management Portal
+          </p>
         </div>
       </div>
     </header>
 
     <!-- Hero Section -->
     <main class="flex-1 flex items-center px-8 lg:px-12 py-12 z-10">
-      <div class="max-w-xl space-y-6">
-        <div class="inline-flex items-center space-x-2 bg-amber/10 border border-amber/20 px-4 py-1.5 rounded-full text-amber text-xs font-semibold tracking-wide">
-          <span class="w-2 h-2 rounded-full bg-amber animate-pulse"></span>
-          <span>Official Administration & Operations System</span>
+      <div class="max-w-xl space-y-7">
+        
+        <!-- Badge -->
+        <div class="inline-flex items-center space-x-2.5 bg-amber/10 border border-amber/20 px-4 py-1.5 rounded-full">
+          <span class="w-1.5 h-1.5 rounded-full bg-amber animate-pulse"></span>
+          <span class="text-amber text-[11px] font-semibold tracking-[0.08em] uppercase">
+            Official Administration & Operations System
+          </span>
         </div>
 
-        <h2 class="text-4xl xl:text-5xl font-display font-bold tracking-tight leading-tight">
-          Powering Communities with <span class="text-amber">Reliable Service</span>
+        <!-- Headline -->
+        <h2 class="text-4xl xl:text-5xl 2xl:text-[3.4rem] font-display font-bold tracking-tight leading-[1.1]">
+          Powering Communities<br/>
+          with <span class="text-amber">Reliable Service</span>
         </h2>
 
-        <p class="text-slate-300 text-base leading-relaxed">
+        <!-- Body Text -->
+        <p class="text-slate-300/90 text-base leading-relaxed max-w-md">
           Centralized platform for managing power disruption reports, consumer applications, announcements, and grid operations.
         </p>
 
-        <div class="pt-4">
-          <a href="admin_login.html" class="inline-block bg-amber hover:bg-amber-deep text-navy-900 font-bold px-8 py-3.5 rounded-xl text-sm shadow-lg shadow-amber/20 transition transform hover:-translate-y-0.5">
+        <!-- CTA Button -->
+        <div class="pt-2">
+          <a href="admin_login.html" 
+             class="inline-flex items-center justify-center bg-amber hover:bg-amber-deep text-navy-900 font-bold px-8 py-3.5 rounded-xl text-sm shadow-lg shadow-amber/25 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-amber/40 focus:outline-none focus:ring-2 focus:ring-amber focus:ring-offset-2 focus:ring-offset-navy-900">
             Sign In
           </a>
         </div>
@@ -77,14 +95,16 @@
 
   </div>
 
-  <!-- RIGHT HALF: White Image Container -->
+  <!-- RIGHT HALF: Image Container -->
   <div class="relative min-h-[50vh] overflow-hidden bg-white lg:min-h-screen">
-  <img
-    src="wallpaper.jpg"
-    alt="ZAMSURECO II Operations"
-    class="absolute inset-0 h-full w-full object-cover"
-  />
-</div>
+    <img
+      src="wallpaper.jpg"
+      alt="ZAMSURECO II Operations"
+      class="absolute inset-0 h-full w-full object-cover"
+    />
+    <!-- Optional overlay for better contrast on smaller screens -->
+    <div class="absolute inset-0 bg-gradient-to-t from-navy-900/40 to-transparent lg:hidden"></div>
+  </div>
 
 </body>
 </html>
