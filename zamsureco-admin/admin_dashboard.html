@@ -579,14 +579,7 @@
     tickClock();
     setInterval(tickClock, 30000);
 
-    (async () => {
-      try {
-        const { data } = await _supabase.auth.getSession();
-        const email = data?.session?.user?.email;
-        if (email) setText('adminEmail', email);
-      } catch (e) { /* optional */ }
-    })();
-
+  
     // ---------- Map ----------
     const MAP_CENTER = [7.8018, 122.6155];
     let dashMap = null;
