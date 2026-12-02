@@ -1,6 +1,6 @@
 (function () {
   const authClient = window.supabase.createClient(
-    'https://zrnvivattocqvxlxzsld.supabase.co';
+    'https://zrnvivattocqvxlxzsld.supabase.co',
     
     'sb_publishable_PUfegf_zyb5B_gVas_SLyw_mto9NFGF'
   );
