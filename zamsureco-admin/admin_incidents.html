@@ -1205,14 +1205,12 @@
       const token = ++routePopupToken;
       const here = [Number(current.latitude), Number(current.longitude)];
       const near = nearestPole(current);
-      // Destination = nearest pole. To drive to the reported location instead, use: const dest = here;
-      const dest = near ? [Number(near.pole.latitude), Number(near.pole.longitude)] : here;
-      const name = near && dest !== here ? (near.pole.pole_code || 'Nearest pole') : 'Reported location';
-      const state = near && dest !== here ? ` (${near.pole.is_energized ? 'Energized' : 'Not energized'})` : '';
+      const dest = here; // the crew drives to the reported incident
+      const name = 'Incident Location';
       const info = document.getElementById('routeDistance');
 
       document.getElementById('routeTitle').textContent = `Route Mapping: ZAMSURECO II Office to ${name}`;
-      document.getElementById('routeDest').textContent = `Destination: ${name}${state}`;
+      document.getElementById('routeDest').textContent = `Destination: ${current.category || 'Incident'} (${current.location || 'reported location'})`;
 
       const modal = document.getElementById('routeModal');
       modal.classList.remove('hidden');
@@ -1228,11 +1226,11 @@
       routeMap.invalidateSize();
       routeLayer.clearLayers();
 
-      const points = office ? [office, here, dest] : [here, dest];
+      const points = office ? [office, here] : [here];
       routeMap.fitBounds(points, { padding: [50, 50], maxZoom: 18 });
 
-      L.marker(here, { icon: incidentPin(statusOf(current)) }).bindTooltip('Reported location').addTo(routeLayer);
-      if (near) L.marker(dest === here ? [Number(near.pole.latitude), Number(near.pole.longitude)] : dest, { icon: poleIcon(near.pole) })
+      L.marker(here, { icon: incidentPin(statusOf(current)) }).bindTooltip('Incident', { permanent: true, direction: 'top', offset: [0, -34] }).addTo(routeLayer);
+      if (near) L.marker([Number(near.pole.latitude), Number(near.pole.longitude)], { icon: poleIcon(near.pole) })
         .bindTooltip(escapeHtml(near.pole.pole_code || ''), { permanent: true, direction: 'right', offset: [12, -20] })
         .addTo(routeLayer);
 
