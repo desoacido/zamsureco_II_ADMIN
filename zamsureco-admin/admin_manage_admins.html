@@ -63,7 +63,7 @@
     <main class="p-4 lg:p-6">
       <section class="card p-5">
         <div class="flex flex-wrap gap-2 mb-4">
-          <input id="fSearch" type="search" class="field !w-auto flex-1 min-w-[200px]" placeholder="Search name or email…">
+          <input id="fSearch" type="search" class="field !w-auto flex-1 min-w-[200px]" placeholder="Search name or username…">
           <select id="fRoleFilter" class="field !w-auto min-w-[160px]">
             <option value="">All roles</option>
             <option value="admin">Admin</option>
@@ -140,8 +140,9 @@
           <input id="fName" class="field" required>
         </div>
         <div>
-          <label class="lbl" for="fEmail">Email</label>
-          <input id="fEmail" type="email" class="field" required>
+          <label class="lbl" for="fUsername">Username</label>
+          <input id="fUsername" class="field" required minlength="3" maxlength="20" autocomplete="off" autocapitalize="none" spellcheck="false">
+          <p class="text-xs text-[#9AA3B5] mt-1">3 to 20 characters: lowercase letters, numbers, dot or underscore. The staff will use this to log in.</p>
         </div>
         <div>
           <label class="lbl" for="fPass">Temporary password</label>
@@ -208,9 +209,10 @@
       return `<span class="badge badge-${esc(role)}">${esc(ROLE_LABELS[role] || role)}</span>`;
     }
 
-    // Username is the part before "@zamco.local". Staff with a real email show the email.
-    function usernameOf(email) {
-      const e = String(email || '');
+    // Username: the saved username, or the part before "@zamco.local" for older accounts.
+    function usernameOf(a) {
+      if (a && a.username) return a.username;
+      const e = String((a && a.email) || '');
       return e.toLowerCase().endsWith(LOCAL_DOMAIN) ? e.slice(0, -LOCAL_DOMAIN.length) : '—';
     }
 
@@ -248,7 +250,7 @@
     async function loadList() {
       const { data, error } = await _supabase
         .from('admins')
-        .select('user_id, full_name, email, role, is_active, must_change_password, created_at')
+        .select('user_id, full_name, email, username, role, is_active, must_change_password, created_at')
         .order('created_at', { ascending: true });
 
       if (error) {
@@ -271,7 +273,7 @@
 
       const rows = allAdmins.filter(a =>
         (!roleFilter || a.role === roleFilter) &&
-        (!q || (a.full_name || '').toLowerCase().includes(q) || (a.email || '').toLowerCase().includes(q))
+        (!q || (a.full_name || '').toLowerCase().includes(q) || usernameOf(a).toLowerCase().includes(q))
       );
 
       if (rows.length === 0) {
@@ -281,13 +283,14 @@
 
       cardGrid.innerHTML = rows.map(a => {
         const isMe = a.user_id === currentUserId;
+        const un = usernameOf(a);
         return `
           <div class="card staff-card p-5 flex flex-col gap-4" role="button" tabindex="0" data-open="${esc(a.user_id)}">
             <div class="flex items-center gap-3 min-w-0">
               <div class="avatar">${esc(initials(a.full_name))}</div>
               <div class="min-w-0">
                 <p class="font-semibold text-[#141B3D] truncate">${esc(a.full_name || '—')}${isMe ? ' <span class="text-xs font-normal text-[#9AA3B5]">(you)</span>' : ''}</p>
-                <p class="text-xs text-[#4A5372] truncate">${esc(a.email || '—')}</p>
+                <p class="text-xs text-[#4A5372] truncate">${un === '—' ? '—' : '@' + esc(un)}</p>
               </div>
             </div>
             <div class="flex items-center justify-between gap-2">
@@ -322,7 +325,7 @@
       $('dName').textContent = (a.full_name || '—') + (isMe ? ' (you)' : '');
       $('dRoleBadge').innerHTML = roleBadge(a.role);
       $('dEmail').textContent = a.email || '—';
-      $('dUsername').textContent = usernameOf(a.email);
+      $('dUsername').textContent = usernameOf(a);
       const isActive = a.is_active !== false;
       $('dStatus').textContent = !isActive
         ? 'Deactivated (cannot sign in)'
@@ -410,13 +413,25 @@
 
     addForm.addEventListener('submit', async (e) => {
       e.preventDefault();
+
+      const username = $('fUsername').value.trim().toLowerCase();
+      if (!/^[a-z0-9._]{3,20}$/.test(username)) {
+        showMsg(addMsg, 'Username must be 3 to 20 characters: lowercase letters, numbers, dot or underscore.', false);
+        return;
+      }
+      if (allAdmins.some(a => usernameOf(a).toLowerCase() === username)) {
+        showMsg(addMsg, 'That username is already taken. Please choose another one.', false);
+        return;
+      }
+
       addBtn.disabled = true;
       addBtn.textContent = 'Creating…';
 
+      // The username is stored as username@zamco.local in the existing "email" field of the function
       const res = await callManage({
         action: 'create',
         full_name: $('fName').value.trim(),
-        email: $('fEmail').value.trim(),
+        email: username + LOCAL_DOMAIN,
         password: $('fPass').value,
         role: $('fRole').value,
       });
