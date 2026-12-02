@@ -368,14 +368,11 @@
                   <tr>
                     <th class="px-5">Account</th>
                     <th class="px-4">Name</th>
-                    <th class="px-4">Address</th>
-                    <th class="px-4 text-right">Amount</th>
-                    <th class="px-4">Due date</th>
-                    <th class="px-5">Status</th>
+                    <th class="px-5 text-right">Action</th>
                   </tr>
                 </thead>
                 <tbody id="accBody" class="divide-y divide-line">
-                  <tr><td colspan="6" class="px-5 py-10 text-center text-ink-700">Loading…</td></tr>
+                  <tr><td colspan="3" class="px-5 py-10 text-center text-ink-700">Loading…</td></tr>
                 </tbody>
               </table>
             </div>
@@ -563,6 +560,20 @@
   </div>
 
   <!-- ===== Toast ===== -->
+  <!-- Account details modal (Accounts tab, View button) -->
+  <div id="accModal" class="hidden fixed inset-0 z-[500] items-center justify-center p-4" style="background:rgba(11,21,85,0.45)">
+    <div class="bg-white rounded-xl shadow-xl w-full max-w-lg p-6 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-start justify-between gap-3 mb-4">
+        <div class="min-w-0">
+          <h3 class="text-base font-semibold text-ink-900 truncate" id="accModalName">—</h3>
+          <p class="num text-xs text-ink-700 mt-1" id="accModalAcct">—</p>
+        </div>
+        <button id="accModalClose" class="btn-ghost flex-shrink-0">Close</button>
+      </div>
+      <div class="text-sm text-ink-800" id="accModalBody"></div>
+    </div>
+  </div>
+
   <div id="toast" class="hidden fixed bottom-6 right-6 max-w-sm px-4 py-3 rounded-lg text-sm font-semibold shadow-lg z-[600]"></div>
 
   <script>
@@ -640,7 +651,7 @@
 
     async function loadAccountsTab() {
       const body = document.getElementById('accBody');
-      body.innerHTML = `<tr><td colspan="6" class="px-5 py-10 text-center text-ink-700">Loading…</td></tr>`;
+      body.innerHTML = `<tr><td colspan="3" class="px-5 py-10 text-center text-ink-700">Loading…</td></tr>`;
 
       const [apps, stmts] = await Promise.all([
         _supabase.from('service_applications')
@@ -698,7 +709,7 @@
 
       const body = document.getElementById('accBody');
       if (!rows.length) {
-        body.innerHTML = `<tr><td colspan="6" class="px-5 py-10 text-center text-ink-700">No energized accounts yet. Energize an applicant in Applications first.</td></tr>`;
+        body.innerHTML = `<tr><td colspan="3" class="px-5 py-10 text-center text-ink-700">No energized accounts yet. Energize an applicant in Applications first.</td></tr>`;
         return;
       }
 
@@ -709,7 +720,7 @@
         return true;
       });
       if (!shown.length) {
-        body.innerHTML = `<tr><td colspan="6" class="px-5 py-10 text-center text-ink-700">No accounts match this filter.</td></tr>`;
+        body.innerHTML = `<tr><td colspan="3" class="px-5 py-10 text-center text-ink-700">No accounts match this filter.</td></tr>`;
         return;
       }
 
@@ -725,10 +736,7 @@
           <tr class="hover:bg-paper-50">
             <td class="px-5 py-3 num">${escapeHtml(r.account_number)}</td>
             <td class="px-4 py-3">${escapeHtml(r.consumer_name || '—')}</td>
-            <td class="px-4 py-3 text-xs text-ink-700">${escapeHtml(r.address || '—')}</td>
-            <td class="px-4 py-3 text-right">${amount}</td>
-            <td class="px-4 py-3 text-xs">${due}</td>
-            <td class="px-5 py-3">${status}</td>
+            <td class="px-5 py-3 text-right"><button class="btn-ghost" data-acc-view="${escapeHtml(r.account_number)}">View</button></td>
           </tr>`;
       }).join('');
     }
@@ -736,6 +744,56 @@
     document.getElementById('acctMonth').addEventListener('change', renderAccounts);
     document.getElementById('accFilter').addEventListener('change', renderAccounts);
     document.getElementById('accSearch').addEventListener('input', renderAccounts);
+
+    // ------------------------------------------------------------------
+    // ACCOUNT DETAILS (View button): shown in a modal, not in the list
+    // ------------------------------------------------------------------
+    function openAccDetail(acct) {
+      const a = energizedAccounts.find(x => x.account_number === acct);
+      if (!a) return;
+      const month = document.getElementById('acctMonth').value;
+      const cur = accStatements.find(s => s.acct_no === acct && String(s.billing_year_month || '').slice(0, 7) === month);
+      const history = accStatements
+        .filter(s => s.acct_no === acct)
+        .sort((x, y) => String(y.billing_year_month).localeCompare(String(x.billing_year_month)));
+
+      document.getElementById('accModalName').textContent = a.consumer_name || '—';
+      document.getElementById('accModalAcct').textContent = `Account ${a.account_number}`;
+
+      const current = cur
+        ? `<div class="flex items-center justify-between py-2 border-b border-line"><span>Amount</span><span class="num font-semibold">${peso(cur.total_billed)}</span></div>
+           <div class="flex items-center justify-between py-2 border-b border-line"><span>Due date</span><span>${fmtDate(cur.due_date)}</span></div>
+           <div class="flex items-center justify-between py-2"><span>Status</span>${statusBadge(cur)}</div>`
+        : `<p class="py-2 text-gold-700 font-medium">No statement for ${escapeHtml(fmtMonth(month))} yet.</p>`;
+
+      const rows = history.map(s => `
+        <tr class="border-t border-line">
+          <td class="py-2 pr-3">${escapeHtml(fmtMonth(String(s.billing_year_month).slice(0, 7)))}</td>
+          <td class="py-2 pr-3 text-right num">${peso(s.total_billed)}</td>
+          <td class="py-2 pr-3 text-xs">${fmtDate(s.due_date)}</td>
+          <td class="py-2">${statusBadge(s)}</td>
+        </tr>`).join('');
+
+      document.getElementById('accModalBody').innerHTML = `
+        <p class="text-xs font-semibold uppercase text-ink-700 mb-1">Address</p>
+        <p class="mb-4">${escapeHtml(a.address || '—')}</p>
+        <p class="text-xs font-semibold uppercase text-ink-700 mb-1">${escapeHtml(fmtMonth(month))}</p>
+        <div class="mb-4">${current}</div>
+        <p class="text-xs font-semibold uppercase text-ink-700 mb-2">Statement history</p>
+        ${history.length
+          ? `<table class="w-full text-sm"><tbody>${rows}</tbody></table>`
+          : `<p class="text-ink-700">No statements yet.</p>`}`;
+
+      document.getElementById('accModal').style.display = 'flex';
+    }
+
+    document.getElementById('accBody').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-acc-view]');
+      if (btn) openAccDetail(btn.dataset.accView);
+    });
+    const closeAcc = () => { document.getElementById('accModal').style.display = 'none'; };
+    document.getElementById('accModalClose').addEventListener('click', closeAcc);
+    document.getElementById('accModal').addEventListener('click', (e) => { if (e.target.id === 'accModal') closeAcc(); });
 
     function showTab(name) {
       document.querySelectorAll('.page-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
