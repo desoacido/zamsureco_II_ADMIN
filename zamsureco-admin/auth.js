@@ -1,7 +1,8 @@
 (function () {
   const authClient = window.supabase.createClient(
-    'https://YOUR-PROJECT.supabase.co',
-    'YOUR-ANON-KEY'
+    'https://zrnvivattocqvxlxzsld.supabase.co';
+    
+    'sb_publishable_PUfegf_zyb5B_gVas_SLyw_mto9NFGF'
   );
 
   async function checkAuth() {
