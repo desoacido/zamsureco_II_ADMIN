@@ -109,7 +109,7 @@
         {
           href: "admin_manage_admins.html",
           roles: ["admin"],
-          label: "Manage Admins",
+          label: "Staff Accounts",
           icon: '<circle cx="9" cy="8" r="4"/><path d="M1 21v-1a6 6 0 0 1 12 0v1"/><path d="M19 8v6M16 11h6"/>',
         },
       ],
