@@ -216,6 +216,8 @@
         const msg = error.message.toLowerCase();
         if (msg.includes('email not confirmed')) {
           showMsg('This account is not confirmed yet. Please contact your system administrator.');
+        } else if (msg.includes('banned')) {
+          showMsg('This account is deactivated. Please contact your system administrator.');
         } else if (msg.includes('invalid login')) {
           showMsg('Invalid username or password. Please try again.');
         } else {
