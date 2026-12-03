@@ -25,7 +25,7 @@
   }
 
   // Menu, grouped so related pages sit together
-  const NAV_GROUPS = [
+   const NAV_GROUPS = [
     {
       title: null,
       items: [
@@ -46,6 +46,12 @@
           // Badge: applications still waiting for an admin step
           count: { table: "service_applications", exclude: ["Energized", "Reconnected", "Transferred", "Rejected"] },
           icon: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>',
+        },
+        {
+          href: "admin_consumers.html",
+          roles: ["admin", "cdmr", "billing"],
+          label: "Consumers",
+          icon: '<circle cx="9" cy="8" r="3.5"/><path d="M2 21v-1a7 7 0 0 1 14 0v1"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14a5 5 0 0 1 5 5v2"/>',
         },
       ],
     },
@@ -107,6 +113,12 @@
       title: "System",
       items: [
         {
+          href: "admin_app_users.html",
+          roles: ["admin"],
+          label: "App Users",
+          icon: '<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>',
+        },
+        {
           href: "admin_manage_admins.html",
           roles: ["admin"],
           label: "Staff Accounts",
@@ -115,7 +127,6 @@
       ],
     },
   ];
-
   const currentPage = window.location.pathname.split("/").pop() || "admin_dashboard.html";
 
   const navHtml = NAV_GROUPS.map(group => {
