@@ -369,6 +369,7 @@
               <div class="flex items-center gap-2 flex-wrap">
                 <select id="accFilter" class="field" style="width:auto;min-width:160px">
                   <option value="all">All energized</option>
+                  <option value="nobill">No bill yet</option>
                   <option value="unpaid">Unpaid</option>
                   <option value="due">Due soon</option>
                   <option value="overdue">Overdue</option>
@@ -378,6 +379,7 @@
                   <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-700/50" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
                   <input id="accSearch" type="search" placeholder="Search account no. or name..." class="field pl-9" style="width:240px">
                 </div>
+                <button type="button" id="accDownload" class="btn-primary">Download list (CSV)</button>
               </div>
             </header>
 
@@ -387,12 +389,14 @@
                   <tr>
                     <th class="px-5">Account</th>
                     <th class="px-4">Name</th>
-                    <th class="px-4">Status</th>
+                    <th class="px-4">Address</th>
+                    <th class="px-4">Date energized</th>
+                    <th class="px-4">Bill status</th>
                     <th class="px-5 text-right">Action</th>
                   </tr>
                 </thead>
                 <tbody id="accBody" class="divide-y divide-line">
-                  <tr><td colspan="4" class="px-5 py-10 text-center text-ink-700">Loading…</td></tr>
+                  <tr><td colspan="6" class="px-5 py-10 text-center text-ink-700">Loading…</td></tr>
                 </tbody>
               </table>
             </div>
@@ -671,11 +675,11 @@
 
     async function loadAccountsTab() {
       const body = document.getElementById('accBody');
-      body.innerHTML = `<tr><td colspan="4" class="px-5 py-10 text-center text-ink-700">Loading…</td></tr>`;
+      body.innerHTML = `<tr><td colspan="6" class="px-5 py-10 text-center text-ink-700">Loading…</td></tr>`;
 
       const [apps, stmts] = await Promise.all([
         _supabase.from('service_applications')
-          .select('account_number, consumer_name, address, status')
+          .select('account_number, consumer_name, address, status, installed_at')
           .eq('status', 'Energized')
           .not('account_number', 'is', null)
           .order('account_number', { ascending: true }),
@@ -701,6 +705,7 @@
             consumer_name: s.acct_name,
             address: s.address,
             status: 'Energized',
+            billingOnly: true,
           }])
       ).values()];
       energizedAccounts = [...(apps.data || []), ...billingOnly]
@@ -768,11 +773,12 @@
       document.getElementById('accDue').textContent = countOf('due');
       document.getElementById('accOverdue').textContent = countOf('overdue');
       document.getElementById('accCaption').textContent =
-        `${fmtMonth(month)} · ${rows.length} energized account${rows.length === 1 ? '' : 's'}`;
+        `${fmtMonth(month)} · ${rows.length} energized account${rows.length === 1 ? '' : 's'} · ${countOf('nobill')} with no bill yet`;
 
       const body = document.getElementById('accBody');
+      shownAccounts = [];
       if (!rows.length) {
-        body.innerHTML = `<tr><td colspan="4" class="px-5 py-10 text-center text-ink-700">No energized accounts yet. Energize an applicant in Applications first.</td></tr>`;
+        body.innerHTML = `<tr><td colspan="6" class="px-5 py-10 text-center text-ink-700">No energized accounts yet. Energize an applicant in Applications first.</td></tr>`;
         return;
       }
 
@@ -781,8 +787,9 @@
         if (q && !`${r.account_number || ''} ${r.consumer_name || ''}`.toLowerCase().includes(q)) return false;
         return true;
       });
+      shownAccounts = shown;
       if (!shown.length) {
-        body.innerHTML = `<tr><td colspan="4" class="px-5 py-10 text-center text-ink-700">No accounts match this filter.</td></tr>`;
+        body.innerHTML = `<tr><td colspan="6" class="px-5 py-10 text-center text-ink-700">No accounts match this filter.</td></tr>`;
         return;
       }
 
@@ -799,10 +806,30 @@
           <tr class="hover:bg-paper-50">
             <td class="px-5 py-3 num">${escapeHtml(r.account_number)}</td>
             <td class="px-4 py-3">${escapeHtml(r.consumer_name || '—')}</td>
+            <td class="px-4 py-3 text-ink-700">${escapeHtml(r.address || '—')}</td>
+            <td class="px-4 py-3 whitespace-nowrap">${r.billingOnly ? '<span class="text-xs text-ink-700">Not in Applications</span>' : fmtDate(r.installed_at)}</td>
             <td class="px-4 py-3">${accBadge(r.stmt)}</td>
             <td class="px-5 py-3 text-right"><button class="btn-ghost" data-acc-view="${escapeHtml(r.account_number)}">View</button></td>
           </tr>`).join('');
     }
+
+    // Download the listed accounts in the same columns as the Upload CSV tab, ready for the bill details
+    let shownAccounts = [];
+    function downloadAccounts() {
+      if (!shownAccounts.length) { toast('There are no accounts to download.', false); return; }
+      const month = document.getElementById('acctMonth').value;
+      const data = shownAccounts.map(a => REQUIRED_COLUMNS.map(col => {
+        const v = String(({ acct_no: a.account_number, acct_name: a.consumer_name, address: a.address, billing_year_month: month })[col] || '');
+        return /^[=+\-@]/.test(v) ? "'" + v : v;   // keep spreadsheet apps from reading text as a formula
+      }));
+      const csv = Papa.unparse({ fields: REQUIRED_COLUMNS, data });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' }));
+      link.download = `energized_accounts_${month}.csv`;
+      link.click();
+      URL.revokeObjectURL(link.href);
+    }
+    document.getElementById('accDownload').addEventListener('click', downloadAccounts);
 
     document.getElementById('acctMonth').addEventListener('change', renderAccounts);
     document.getElementById('accFilter').addEventListener('change', renderAccounts);
@@ -1459,6 +1486,9 @@
       btn.textContent = 'Uploading...';
 
       try {
+        const noBill = parsedRows.filter(r => !String(r.total_billed || '').trim() || !String(r.due_date || '').trim());
+        if (noBill.length) throw new Error(`${noBill.length} row(s) have no total_billed or due_date. Fill them in or delete those rows.`);
+
         const { data: batchData, error: batchError } = await _supabase
           .from('reading_batches')
           .insert({
