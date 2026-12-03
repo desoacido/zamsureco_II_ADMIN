@@ -1590,44 +1590,28 @@
     }
 
     const ACCT_PATTERN = /^(\d{2})-(\d{4})-(\d{4})$/;
-    async function usedAccountNumbers() {
-      const sources = [
-        ['service_applications', 'account_number'],
-        ['profiles', 'account_number'],
-        ['billing_statements', 'acct_no'],
-        ['account_status', 'acct_no'],
-      ];
-      const results = await Promise.all(sources.map(([table, col]) =>
-        _supabase.from(table).select(col).not(col, 'is', null).then(r => (r.data || []).map(x => String(x[col]).trim()))
-      ));
-      return new Set(results.flat().filter(Boolean));
-    }
+
+    // The next free account number is worked out in the database (next_account_number in Supabase)
     async function fillNextAccountNumber(manual) {
       const input = document.getElementById('acctNo');
       if (!input) return;
-      const used = await usedAccountNumbers();
-      let prefix = '01', max = 0;
-      used.forEach(a => {
-        const m = a.match(ACCT_PATTERN);
-        if (!m) return;
-        const n = Number(m[2] + m[3]);
-        if (n > max) { max = n; prefix = m[1]; }
-      });
-      let next = max + 1;
-      const fmt = (n) => { const d = String(n).padStart(8, '0'); return `${prefix}-${d.slice(0, 4)}-${d.slice(4)}`; };
-      while (used.has(fmt(next))) next++;
-      input.value = fmt(next);
+      const { data, error } = await _supabase.rpc('next_account_number');
+      if (error) { toast('Could not generate: ' + error.message, false); return; }
+      input.value = data;
       input.placeholder = 'e.g. 01-2345-6789';
       if (manual) toast('Next available account number generated.');
     }
+
     async function actEnergize() {
       const acct = val('acctNo');
       if (!acct) { toast('Please enter the account number.', false); return; }
       if (!ACCT_PATTERN.test(acct)) { toast('Use the format 01-2345-6789.', false); return; }
-      const { data: taken } = await _supabase
-        .from('service_applications').select('id').eq('account_number', acct).neq('id', current.id).limit(1);
-      const used = await usedAccountNumbers();
-      if ((taken && taken.length) || (used.has(acct) && acct !== (current.account_number || ''))) {
+      const { data: inUse, error: useErr } = await _supabase.rpc('account_number_in_use', {
+        p_acct: acct,
+        p_own: current.account_number || null,
+      });
+      if (useErr) { toast('Could not check the account number: ' + useErr.message, false); return; }
+      if (inUse) {
         toast(`Account number ${acct} is already in use. Click Generate for a new one.`, false);
         return;
       }
