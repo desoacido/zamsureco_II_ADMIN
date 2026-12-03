@@ -600,12 +600,16 @@
 
     function toast(text, ok = true) {
       const t = document.getElementById('toast');
-      t.className = 'fixed top-6 left-1/2 -translate-x-1/2 w-[90vw] max-w-md text-center px-4 py-3 rounded-lg text-sm font-semibold shadow-lg z-[400] ' +
-        (ok ? 'bg-ok-100 text-ok-600 border border-ok-600/30' : 'bg-danger-100 text-danger-600 border border-danger-600/30');
+      // Same place and design for every message: bottom-right, green = success, red = problem
+      t.className = '';
+      t.style.cssText = 'position:fixed;bottom:24px;right:24px;left:auto;transform:none;box-sizing:border-box;' +
+        'width:360px;max-width:calc(100vw - 32px);padding:14px 16px;border-radius:10px;z-index:400;' +
+        'font-size:14px;font-weight:600;line-height:1.4;text-align:left;color:#fff;' +
+        'box-shadow:0 8px 24px rgba(11,21,85,.18);background:' + (ok ? '#3F7857' : '#A33B34');
+      t.setAttribute('role', ok ? 'status' : 'alert');
       t.textContent = text;
-      t.classList.remove('hidden');
       clearTimeout(t._timer);
-      t._timer = setTimeout(() => t.classList.add('hidden'), 6000);
+      t._timer = setTimeout(() => { t.style.display = 'none'; }, 6000);
     }
 
     function isActive(a) { return !FINISHED.includes(a.status || 'Pending'); }
@@ -1163,7 +1167,7 @@
           return actionCard('Record the service invoice', `
             <p class="text-sm text-ink-800 mb-3">Enter the invoice number from the service invoice the cashier issued after payment. This invoice serves as the receipt.</p>
             <label class="text-xs font-medium text-ink-700">Service invoice number</label>
-            <input id="orNumber" type="text" inputmode="numeric" class="field mt-1 num" placeholder="Invoice number" value="${escapeHtml(app.or_number || '')}" onkeydown="if(event.key.length===1&&!event.ctrlKey&&!event.metaKey&&!/[0-9]/.test(event.key)){event.preventDefault();const h=document.getElementById('orHint');h.textContent='Numbers only. Follow the format.';h.classList.remove('hidden');}" oninput="this.value=this.value.replace(/[^0-9]/g,'');const h=document.getElementById('orHint');h.textContent='7 digits only. Follow the format.';h.classList.toggle('hidden', this.value==='' || /^[0-9]{7}$/.test(this.value));">
+            <input id="orNumber" type="text" inputmode="numeric" maxlength="7" class="field mt-1 num" placeholder="Invoice number" value="${escapeHtml(app.or_number || '')}" onkeydown="if(event.key.length===1&&!event.ctrlKey&&!event.metaKey&&!/[0-9]/.test(event.key)){event.preventDefault();const h=document.getElementById('orHint');h.textContent='Numbers only. Follow the format.';h.classList.remove('hidden');}" oninput="this.value=this.value.replace(/[^0-9]/g,'').slice(0,7);const h=document.getElementById('orHint');h.textContent='7 digits only. Follow the format.';h.classList.toggle('hidden', this.value==='' || /^[0-9]{7}$/.test(this.value));">
             <p id="orHint" class="hidden text-xs text-red-600 mt-1">7 digits only. Follow the format.</p>
             <label class="text-xs font-medium text-ink-700 block mt-3">Date on the invoice</label>
             <input id="orDate" type="date" class="field mt-1" max="${new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10)}" value="${app.paid_at ? new Date(new Date(app.paid_at).getTime() + 8 * 3600000).toISOString().slice(0, 10) : new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10)}">
@@ -1782,13 +1786,14 @@
       const ok = await confirmDialog({
         title: 'Mark as reconnected?',
         message: `Account ${current.account_number || ''} will be set back to Active.`,
-        okText: 'Yes, reconnected',
+        okText: 'Yes, reconnected', tone: 'ok',
       });
       if (!ok) return;
       updateApp({ status: 'Reconnected', reconnected_at: new Date().toISOString() }, 'Service reconnected. The account is Active again.');
     }
   </script>
 
+  <script src="installed-step.js"></script>
   <script src="sidebar.js"></script>
 </body>
 </html>
