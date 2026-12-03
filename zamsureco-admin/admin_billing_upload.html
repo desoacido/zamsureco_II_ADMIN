@@ -413,12 +413,23 @@
   });
 
   // ---------- disconnection (schedule, mark disconnected, cancel, reconnect) ----------
+  // True while the scheduled disconnection date and time have not arrived yet
+  function notYetDue(acct) {
+    const at = new Date(acctRow(acct).disconnection_schedule);
+    return !isNaN(at) && at > new Date();
+  }
   function discButtons(s, c) {
     if (c === 'disconnected') return `<button class="btn-sm" style="background:#3F7857;color:#fff;border-color:#3F7857" data-disc="${esc(s.acct_no)}" data-mode="reconnect">Reconnect</button>`;
     if (c !== 'cut') return '';
     const a = esc(s.acct_no);
     const red = 'class="btn-sm" style="background:#A33B34;color:#fff;border-color:#A33B34"';
-    if (isSched(s.acct_no)) return `<button ${red} data-disc="${a}" data-mode="done">Mark disconnected</button><button class="btn-sm" data-disc="${a}" data-mode="cancel">Cancel order</button>`;
+    if (isSched(s.acct_no)) {
+      const early = notYetDue(s.acct_no);
+      const doneBtn = early
+        ? `<button class="btn-sm" disabled aria-disabled="true" title="Available on ${esc(fmtDateTime(acctRow(s.acct_no).disconnection_schedule))}" style="opacity:.5;cursor:not-allowed">Mark disconnected</button>`
+        : `<button ${red} data-disc="${a}" data-mode="done">Mark disconnected</button>`;
+      return doneBtn + `<button class="btn-sm" data-disc="${a}" data-mode="cancel">Cancel order</button>`;
+    }
     return `<button ${red} data-disc="${a}" data-mode="schedule">Schedule disconnection</button>`;
   }
   const DISC_MODES = {
@@ -431,6 +442,7 @@
   $('rows').addEventListener('click', (e) => {
     const b = e.target.closest('[data-disc]'); if (!b) return;
     discAcct = b.dataset.disc; discMode = b.dataset.mode;
+    if (discMode === 'done' && notYetDue(discAcct)) { toast(`Not available yet. Disconnection is scheduled for ${fmtDateTime(acctRow(discAcct).disconnection_schedule)}.`, false); discAcct = null; return; }
     const m = DISC_MODES[discMode], row = acctRow(discAcct);
     const unpaid = statements.filter(x => x.acct_no === discAcct && !isPaid(x));
     const oldest = Math.max(0, ...unpaid.map(daysOverdue));
@@ -463,6 +475,7 @@
       fields = { status: 'Disconnection Scheduled', disconnection_schedule: new Date(date).toISOString(), assigned_crew: crew, remarks };
       msg = `Disconnection scheduled for account ${discAcct}. The member will see the date in the app.`;
     } else if (discMode === 'done') {
+      if (notYetDue(discAcct)) { toast(`Not available yet. Disconnection is scheduled for ${fmtDateTime(acctRow(discAcct).disconnection_schedule)}.`, false); return; }
       fields = { status: 'Disconnected', disconnected_at: now, remarks: remarks || acctRow(discAcct).remarks || null };
       msg = `Account ${discAcct} marked as disconnected.`;
     } else if (discMode === 'reconnect') {
@@ -602,6 +615,9 @@
       btn.textContent = 'Publish statements'; btn.disabled = !parsedRows.length;
     }
   });
+
+  // Re-check every minute so "Mark disconnected" unlocks when the scheduled time arrives
+  setInterval(() => { if (!document.querySelector('.modal:not(.hidden)')) render(); }, 60000);
 
   init();
 </script>
