@@ -446,7 +446,7 @@
       <div class="px-5 py-3 border-b border-line flex justify-between items-center flex-shrink-0">
         <div>
           <h3 class="text-sm font-semibold text-ink-900">Schedule</h3>
-          <p class="text-xs text-ink-700 mt-0.5">PMES, papers, inspections and installations</p>
+          <p class="text-xs text-ink-700 mt-0.5">PMES, papers, inspections, installations and other scheduled work</p>
         </div>
         <button id="closeScheduleBtn" class="text-ink-700 hover:text-navy-900 hover:bg-paper-100 rounded w-8 h-8 flex items-center justify-center transition" aria-label="Close">
           <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -536,7 +536,7 @@
     const SUPABASE_ANON_KEY = 'sb_publishable_PUfegf_zyb5B_gVas_SLyw_mto9NFGF';
     const _supabase = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-    const APP_DONE = ['Energized', 'Reconnected', 'Rejected'];
+    const APP_DONE = ['Energized', 'Reconnected', 'Transferred', 'Rejected'];
     const INCIDENT_DONE = ['Resolved', 'Rejected', 'Closed'];
 
     // ---------- Helpers ----------
@@ -783,6 +783,38 @@
       fitAllBounds();
     }
 
+    // Same flag rule as the Applications page: marked in the database, or another ongoing
+    // application within 20 meters or from the same account, and not yet reviewed
+    function distanceM(a, b) {
+      if (a.latitude == null || a.longitude == null || b.latitude == null || b.longitude == null) return Infinity;
+      const R = 6371000, toRad = d => d * Math.PI / 180;
+      const dLat = toRad(b.latitude - a.latitude), dLng = toRad(b.longitude - a.longitude);
+      const h = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(a.latitude)) * Math.cos(toRad(b.latitude)) * Math.sin(dLng / 2) ** 2;
+      return 2 * R * Math.asin(Math.sqrt(h));
+    }
+    function flaggedApps(apps) {
+      const active = apps.filter(a => !APP_DONE.includes(a.status || 'Pending'));
+      return active.filter(a => !a.flag_reviewed && (!!a.is_flagged ||
+        active.some(b => b.id !== a.id && (distanceM(a, b) <= 20 || (a.user_id && a.user_id === b.user_id)))));
+    }
+
+    async function loadFlagged() {
+      const { data, error } = await _supabase.from('service_applications')
+        .select('id, status, application_type, user_id, latitude, longitude, is_flagged, flag_reviewed')
+        .order('created_at', { ascending: false });
+      if (error) { console.error(error.message); setText('kpiFlagged', 'N/A'); return; }
+      const list = flaggedApps(data || []);
+      setText('kpiFlagged', list.length.toLocaleString());
+      // Open the tab that has a flagged application
+      const link = document.getElementById('kpiFlagged').closest('a');
+      if (link && list.length) {
+        const types = list.map(a => a.application_type === 'Reconnection' ? 'reconnection'
+          : a.application_type === 'Transfer of Connection' ? 'transfer' : 'new');
+        const type = types.includes('new') ? 'new' : types[0];
+        link.href = `admin_application.html?type=${type}&filter=flagged`;
+      }
+    }
+
     // ---------- 1. Numbers that need action ----------
     async function loadKpis() {
       const count = async (q) => {
@@ -792,14 +824,13 @@
       };
       const show = (id, v) => setText(id, v === null ? 'N/A' : v.toLocaleString());
 
-      const [apps, incidents, flagged] = await Promise.all([
+      const [apps, incidents] = await Promise.all([
         count(_supabase.from('service_applications').select('*', { count: 'exact', head: true }).not('status', 'in', notIn(APP_DONE))),
         count(_supabase.from('incident_reports').select('*', { count: 'exact', head: true }).not('status', 'in', notIn(INCIDENT_DONE))),
-        count(_supabase.from('service_applications').select('*', { count: 'exact', head: true }).eq('is_flagged', true).not('status', 'in', notIn(APP_DONE))),
       ]);
       show('kpiApplications', apps);
       show('kpiIncidents', incidents);
-      show('kpiFlagged', flagged);
+      loadFlagged();
 
       const { data: bills, error } = await _supabase.from('billing_statements').select('total_billed, status');
       if (error) { setText('kpiUnpaid', 'N/A'); return; }
@@ -815,6 +846,7 @@
       'For Inspection': { field: 'inspection_schedule', label: 'Inspection', extra: a => a.inspector_name ? `Engr. ${a.inspector_name.replace(/^engr\.?\s*/i, '')}` : null },
       'Installation Scheduled': { field: 'installation_schedule', label: 'Installation', extra: a => a.nearest_pole ? `Pole ${a.nearest_pole}` : null },
       'Reconnection Scheduled': { field: 'reconnection_schedule', label: 'Reconnection', extra: a => a.assigned_crew || null },
+      'Transfer Scheduled': { field: 'transfer_schedule', label: 'Transfer', extra: a => a.assigned_crew || null },
     };
     const EVENT_STYLE = {
       'PMES': 'bg-brand-50 text-brand-700', 'Papers': 'bg-paper-100 text-ink-800',
@@ -825,7 +857,7 @@
     async function loadSchedule() {
       const body = document.getElementById('scheduleBody');
       const { data, error } = await _supabase.from('service_applications')
-        .select('id, consumer_name, status, pmes_schedule, pmes_venue, submission_schedule, inspection_schedule, inspector_name, installation_schedule, nearest_pole, reconnection_schedule, assigned_crew, latitude, longitude')
+        .select('id, consumer_name, status, pmes_schedule, pmes_venue, submission_schedule, inspection_schedule, inspector_name, installation_schedule, nearest_pole, reconnection_schedule, transfer_schedule, assigned_crew, latitude, longitude')
         .in('status', Object.keys(STEP_EVENTS));
 
       if (error) {
