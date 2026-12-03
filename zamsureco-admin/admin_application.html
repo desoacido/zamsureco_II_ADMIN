@@ -265,8 +265,6 @@
           <span class="h-2.5 w-2.5 rounded-full bg-ok-600 pulse-dot"></span>
         </span>
         <span class="h-4 w-px bg-line hidden sm:inline-block"></span>
-        <span id="adminEmail" class="hidden sm:inline text-sm font-medium text-ink-700"></span>
-        <span class="h-4 w-px bg-line hidden sm:inline-block"></span>
         <span id="clockText" class="hidden sm:inline num text-[13px] text-ink-700">—</span>
       </div>
     </nav>
@@ -336,7 +334,7 @@
   </aside>
 
   <!-- ===== Toast ===== -->
-  <div id="toast" class="hidden fixed bottom-6 right-6 px-4 py-3 rounded-lg text-sm font-semibold shadow-lg z-[400]"></div>
+  <div id="toast" class="hidden fixed top-6 left-1/2 -translate-x-1/2 w-[90vw] max-w-md text-center px-4 py-3 rounded-lg text-sm font-semibold shadow-lg z-[400]"></div>
 
   <!-- ===== Confirm modal ===== -->
   <div id="confirmModal" class="hidden fixed inset-0 z-[500] items-center justify-center p-4" style="background:rgba(11,21,85,0.45)">
@@ -597,12 +595,12 @@
 
     function toast(text, ok = true) {
       const t = document.getElementById('toast');
-      t.className = 'fixed bottom-6 right-6 px-4 py-3 rounded-lg text-sm font-semibold shadow-lg z-[400] ' +
+      t.className = 'fixed top-6 left-1/2 -translate-x-1/2 w-[90vw] max-w-md text-center px-4 py-3 rounded-lg text-sm font-semibold shadow-lg z-[400] ' +
         (ok ? 'bg-ok-100 text-ok-600 border border-ok-600/30' : 'bg-danger-100 text-danger-600 border border-danger-600/30');
       t.textContent = text;
       t.classList.remove('hidden');
       clearTimeout(t._timer);
-      t._timer = setTimeout(() => t.classList.add('hidden'), 3200);
+      t._timer = setTimeout(() => t.classList.add('hidden'), 6000);
     }
 
     function isActive(a) { return !FINISHED.includes(a.status || 'Pending'); }
@@ -1525,7 +1523,7 @@
     // Sequence guard: a step cannot be recorded before its scheduled date and time
     function notYet(schedule, what) {
       if (schedule && new Date(schedule) > new Date()) {
-        toast(`Not allowed yet: the ${what} is scheduled on ${fmtDate(schedule)}.`, false);
+        toast(`This action is not yet available. The ${what} is scheduled for ${fmtDate(schedule)}. Please proceed on or after the scheduled date and time.`, false);
         return true;
       }
       return false;
@@ -1561,7 +1559,7 @@
       const date = val('inspDate'), name = val('inspName');
       if (!date || !name) { toast('Please set the inspection date and choose the engineer.', false); return; }
       if (isPast(date)) { toast('The inspection schedule cannot be in the past.', false); return; }
-      if (current.pmes_schedule && new Date(date) < new Date(current.pmes_schedule)) { toast('The inspection cannot be earlier than the PMES.', false); return; }
+      if (current.pmes_schedule && new Date(date) < new Date(current.pmes_schedule)) { toast('The inspection schedule must not be earlier than the PMES schedule.', false); return; }
       updateApp({ inspection_schedule: fromLocalInput(date), inspector_name: name, inspection_remarks: null, status: 'For Inspection' }, 'Inspection scheduled.');
     }
     function actInspectionPassed() {
