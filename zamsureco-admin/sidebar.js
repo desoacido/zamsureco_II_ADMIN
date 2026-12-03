@@ -527,6 +527,12 @@
       document.body.insertAdjacentHTML("afterbegin", sidebarHtml);
     }
 
+    // Show the saved name right away, so it does not vanish while the page checks the database
+    try {
+      const saved = JSON.parse(sessionStorage.getItem("sb_user") || "null");
+      if (saved) showSidebarUser(saved.name, saved.role);
+    } catch (e) {}
+
     // 3. Isingit ang hamburger sa topbar kung wala pa
     const topbar = document.querySelector('.topbar');
     if (topbar && !document.getElementById('sidebarToggle')) {
@@ -569,6 +575,7 @@
     if (logoutBtn) {
       logoutBtn.addEventListener("click", async (e) => {
         e.preventDefault();
+        try { sessionStorage.removeItem("sb_user"); } catch (err) {}
 
         let client = window.supabaseClient || window._supabase || null;
         if (!client && typeof _supabase !== "undefined") client = _supabase;
@@ -585,6 +592,14 @@
       });
     }
   });
+
+  function showSidebarUser(name, roleText) {
+    const box = document.getElementById("sbUser");
+    if (!box) return;
+    box.querySelector(".sb-user-name").textContent = name;
+    box.querySelector(".sb-user-role").textContent = roleText;
+    box.style.display = "";
+  }
 
   /* ------------------------------------------------------------
      ROLE MENU
@@ -657,11 +672,16 @@
     const brandSub = document.querySelector(".brand-sub");
     if (brandSub && role) brandSub.textContent = (ROLE_NAMES[role] || role) + " Department";
 
-    const userBox = document.getElementById("sbUser");
-    if (userBox && session) {
-      userBox.querySelector(".sb-user-name").textContent = (row && row.full_name) || session.user.email;
-      userBox.querySelector(".sb-user-role").textContent = role ? ((ROLE_NAMES[role] || role) + " Staff") : "No role yet";
-      userBox.style.display = "";
+    if (session) {
+      const name = (row && row.full_name) || session.user.email;
+      const roleText = role ? ((ROLE_NAMES[role] || role) + " Staff") : "No role yet";
+      showSidebarUser(name, roleText);
+      // Save only a successful lookup
+      if (row) { try { sessionStorage.setItem("sb_user", JSON.stringify({ name, role: roleText })); } catch (e) {} }
+    } else {
+      try { sessionStorage.removeItem("sb_user"); } catch (e) {}
+      const box = document.getElementById("sbUser");
+      if (box) box.style.display = "none";
     }
 
     const items = NAV_GROUPS.flatMap(g => g.items);
@@ -733,7 +753,7 @@
   /* ------------------------------------------------------------
      STANDARD HEADER
      Every page has its own header markup. This makes the right side
-     the same everywhere (signed-in email + current time), like the
+     the same everywhere (current time), like the
      Dashboard. The size and colors are set in the CSS above.
      ------------------------------------------------------------ */
   function standardizeHeader() {
@@ -747,10 +767,10 @@
     const parts = header.children;
     if (parts.length < 2) return;
     const right = parts[parts.length - 1];
+    // Keep headers that have their own buttons (e.g. the Billing alert bell)
+    if (right.querySelector("button")) return;
     right.className = "page-header-right";
     right.innerHTML = `
-      <span class="hdr-email" id="hdrEmail"></span>
-      <span class="hdr-sep"></span>
       <span class="hdr-clock" id="hdrClock">—</span>`;
 
     const tick = () => {
@@ -759,15 +779,5 @@
     };
     tick();
     setInterval(tick, 30000);
-
-    let client = window.supabaseClient || window._supabase || null;
-    try { if (!client && typeof _supabase !== "undefined") client = _supabase; } catch (e) {}
-    if (client && client.auth) {
-      client.auth.getSession().then(({ data }) => {
-        const email = data && data.session && data.session.user && data.session.user.email;
-        const el = document.getElementById("hdrEmail");
-        if (el && email) el.textContent = email;
-      }).catch(() => {});
-    }
   }
 })();
