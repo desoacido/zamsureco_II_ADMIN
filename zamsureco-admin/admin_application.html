@@ -81,6 +81,9 @@
   .btn-ghost { background: #fff; color: #0D2E63; border: 1px solid #DBD8CF; box-shadow: 0 1px 3px rgba(11,21,85,.06); }
   .btn-ghost:hover:not(:disabled) { background: #F7F8FA; transform: translateY(-1px); box-shadow: 0 2px 6px rgba(11,21,85,.1); }
 
+  /* Manage button in the table: darker navy like the design */
+  .app-table .btn-primary { background: #0B1555; padding: 8px 18px; }
+
   /* ===== Badge ===== */
   .badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 600; white-space: nowrap; }
 
@@ -168,6 +171,8 @@
   }
   .app-table tbody tr { transition: background .12s; }
   .app-table tbody tr:hover { background: #F8FAFF; }
+  .app-table tbody tr.group-head { background: #FDFBF6; }
+  .app-table tbody tr.group-child td { padding-top: 8px; padding-bottom: 8px; }
 
   /* ===== Drawer ===== */
   #drawerBackdrop { background: rgba(11,21,85,0.45); }
@@ -690,10 +695,13 @@
       }
 
       applications = data || [];
-      // Flag an ongoing application that has another ongoing application within 20 meters, or from the same account
+      // Flag an ongoing application that has another ongoing application within 20 meters,
+      // from the same account, or with the same contact number
       applications.forEach(a => {
         a.nearby_ongoing = applications.filter(b => b.id !== a.id && isActive(a) && isActive(b) &&
-          (distanceM(a, b) <= 20 || (a.user_id && a.user_id === b.user_id)));
+          (distanceM(a, b) <= 20 ||
+           (a.user_id && a.user_id === b.user_id) ||
+           (a.contact_number && a.contact_number === b.contact_number)));
       });
 
       // Count received papers per application so the list can show "Schedule inspection"
@@ -771,6 +779,79 @@
           `<th class="${i === cols.length - 1 ? 'text-center' : ''}">${c}</th>`).join('')}</tr>`;
     }
 
+    // ===== Duplicate grouping helpers =====
+    const collapsedGroups = new Set();
+    const dupKey = (a) => a.user_id
+      || String(a.contact_number || '').replace(/\D/g, '')
+      || String(a.consumer_name || '').trim().toLowerCase();
+
+    function fmtShortDate(v) {
+      return v ? new Date(v).toLocaleDateString('en-PH', { month: 'short', day: 'numeric' }) : '';
+    }
+
+    const BOLT_SVG = '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor"><path d="M13 2L3 14h7l-1 8 11-14h-7l1-6z"/></svg>';
+
+    function nextStepCell(a) {
+      const label = nextLabel(a);
+      if (a.status === 'Installation Scheduled') {
+        return `<span class="inline-flex items-center gap-1 text-xs font-semibold text-ok-600">${BOLT_SVG}${escapeHtml(label)}</span>`;
+      }
+      return `<span class="text-xs text-ink-700">${escapeHtml(label)}</span>`;
+    }
+
+    function appRow(a, child = false) {
+      const elig = a.eligibility_status || '—';
+      const eligColor = elig.startsWith('Eligible') ? 'text-ok-600' : (elig.startsWith('Requires') ? 'text-copper-500' : 'text-ink-700');
+      const flagged = (!child && isFlaggedApp(a)) ? `<span class="badge ml-2" style="background:#F2E1DF;color:#A33B34">FLAGGED</span>` : '';
+      const poleInfo = a.nearest_pole
+        ? `<div class="text-xs text-ink-700/70 num">${escapeHtml(a.nearest_pole)} · ${Number(a.distance || 0).toFixed(1)} m</div>`
+        : '';
+
+      const first = child
+        ? `<td class="pl-12 pr-4 py-3"><div class="text-sm font-medium text-ink-800">${escapeHtml(fmtShortDate(a.created_at))}</div></td>`
+        : `<td class="px-4 py-3">
+             <div class="font-semibold text-ink-900">${escapeHtml(a.consumer_name || 'N/A')}${flagged}</div>
+             <div class="text-xs text-ink-700 num mt-0.5">${escapeHtml(a.contact_number || '—')}</div>
+           </td>`;
+
+      const middle = currentType === 'new'
+        ? `<td class="px-4 py-3 text-ink-700">${escapeHtml(a.connection_type || '—')}</td>
+           <td class="px-4 py-3"><div class="text-xs font-semibold ${eligColor}">${escapeHtml(elig)}</div>${poleInfo}</td>`
+        : `<td class="px-4 py-3 text-sm font-semibold num text-ink-900 whitespace-nowrap">${escapeHtml(a.account_number || '—')}</td>
+           <td class="px-4 py-3 max-w-[260px]">
+             <div class="text-xs text-ink-800 truncate" title="${escapeHtml(a.address || '')}">${escapeHtml(a.address || '—')}</div>
+             ${currentType === 'transfer' ? `<div class="text-xs font-semibold ${eligColor}">${escapeHtml(elig)}</div>${poleInfo}` : ''}
+           </td>`;
+
+      return `<tr class="${child ? 'group-child' : ''}">
+        ${first}
+        ${middle}
+        <td class="px-4 py-3">${statusBadge(a.status)}</td>
+        <td class="px-4 py-3">${nextStepCell(a)}</td>
+        <td class="px-4 py-3 text-xs text-ink-700 num">${a.created_at ? escapeHtml(fmtDate(a.created_at)) : 'N/A'}</td>
+        <td class="px-4 py-3 text-center"><button class="btn-primary" data-manage="${a.id}">Manage</button></td>
+      </tr>`;
+    }
+
+    function groupHeadRow(key, list) {
+      const collapsed = collapsedGroups.has(key);
+      const a = list[0];
+      return `<tr class="group-head cursor-pointer" data-group="${escapeHtml(key)}">
+        <td colspan="7" class="px-4 py-3">
+          <div class="flex items-center gap-2 flex-wrap">
+            <svg class="w-4 h-4 text-ink-700 transition-transform ${collapsed ? '-rotate-90' : ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+            <span class="font-semibold text-ink-900">${escapeHtml(a.consumer_name || 'N/A')}</span>
+            <span class="badge" style="background:#F2E1DF;color:#A33B34">FLAGGED</span>
+            <span class="badge inline-flex items-center gap-1" style="background:#FCEACB;color:#8A2F1A">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="#A33B34"><circle cx="12" cy="12" r="10"/><path d="M12 7v6M12 16.5h.01" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg>
+              ${list.length} Active Applications (Duplicate Alert)
+            </span>
+          </div>
+          <div class="text-xs text-ink-700 num mt-0.5 pl-6">${escapeHtml(a.contact_number || '—')}</div>
+        </td>
+      </tr>`;
+    }
+
     function renderTable() {
       const filter = document.getElementById('statusFilter').value;
       const q = document.getElementById('searchInput').value.trim().toLowerCase();
@@ -801,34 +882,33 @@
       emptyState.style.display = 'none';
       tableWrapper.style.display = 'block';
 
-      tbody.innerHTML = rows.map(a => {
-        const elig = a.eligibility_status || '—';
-        const eligColor = elig.startsWith('Eligible') ? 'text-ok-600' : (elig.startsWith('Requires') ? 'text-copper-500' : 'text-ink-700');
-        const flagged = isFlaggedApp(a) ? `<span class="badge ml-2" style="background:#F2E1DF;color:#A33B34">FLAGGED</span>` : '';
-        const poleInfo = a.nearest_pole
-          ? `<div class="text-xs text-ink-700/70 num">${escapeHtml(a.nearest_pole)} · ${Number(a.distance || 0).toFixed(1)} m</div>`
-          : '';
-        return `<tr>
-          <td class="px-4 py-3">
-            <div class="font-semibold text-ink-900">${escapeHtml(a.consumer_name || 'N/A')}${flagged}</div>
-            <div class="text-xs text-ink-700 num mt-0.5">${escapeHtml(a.contact_number || '—')}</div>
-          </td>
-          ${currentType === 'new'
-            ? `<td class="px-4 py-3 text-ink-700">${escapeHtml(a.connection_type || '—')}</td>
-               <td class="px-4 py-3"><div class="text-xs font-semibold ${eligColor}">${escapeHtml(elig)}</div>${poleInfo}</td>`
-            : `<td class="px-4 py-3 text-sm font-semibold num text-ink-900 whitespace-nowrap">${escapeHtml(a.account_number || '—')}</td>
-               <td class="px-4 py-3 max-w-[260px]">
-                 <div class="text-xs text-ink-800 truncate" title="${escapeHtml(a.address || '')}">${escapeHtml(a.address || '—')}</div>
-                 ${currentType === 'transfer' ? `<div class="text-xs font-semibold ${eligColor}">${escapeHtml(elig)}</div>${poleInfo}` : ''}
-               </td>`}
-          <td class="px-4 py-3">${statusBadge(a.status)}</td>
-          <td class="px-4 py-3 text-xs text-ink-700">${escapeHtml(nextLabel(a))}</td>
-          <td class="px-4 py-3 text-xs text-ink-700 num">${a.created_at ? escapeHtml(fmtDate(a.created_at)) : 'N/A'}</td>
-          <td class="px-4 py-3 text-center">
-            <button class="btn-primary" data-manage="${a.id}">Manage</button>
-          </td>
-        </tr>`;
-      }).join('');
+      // Group active applications of the same applicant (New Connection tab only)
+      const groups = new Map();
+      if (currentType === 'new') {
+        rows.forEach(a => {
+          if (!isActive(a)) return;
+          const k = dupKey(a);
+          if (!groups.has(k)) groups.set(k, []);
+          groups.get(k).push(a);
+        });
+      }
+      const dupKeys = new Set([...groups].filter(([, v]) => v.length >= 2).map(([k]) => k));
+
+      const seen = new Set();
+      const html = [];
+      rows.forEach(a => {
+        const k = dupKey(a);
+        if (dupKeys.has(k) && isActive(a)) {
+          if (seen.has(k)) return;
+          seen.add(k);
+          const list = groups.get(k);
+          html.push(groupHeadRow(k, list));
+          if (!collapsedGroups.has(k)) list.forEach(x => html.push(appRow(x, true)));
+        } else {
+          html.push(appRow(a, false));
+        }
+      });
+      tbody.innerHTML = html.join('');
     }
 
     // Apply URL filters before first render
@@ -888,7 +968,13 @@
     document.getElementById('searchInput').addEventListener('input', renderTable);
     document.getElementById('applicationTableBody').addEventListener('click', (e) => {
       const btn = e.target.closest('[data-manage]');
-      if (btn) openDrawer(btn.dataset.manage);
+      if (btn) { openDrawer(btn.dataset.manage); return; }
+      const head = e.target.closest('[data-group]');
+      if (head) {
+        const k = head.dataset.group;
+        if (collapsedGroups.has(k)) collapsedGroups.delete(k); else collapsedGroups.add(k);
+        renderTable();
+      }
     });
 
     // ============================================================
@@ -923,6 +1009,9 @@
       }
 
       current = app;
+      // Keep the related-application info computed by fetchApplications
+      const listed = applications.find(x => String(x.id) === String(app.id));
+      if (listed) current.nearby_ongoing = listed.nearby_ongoing;
       currentReqs = reqs || [];
       currentRecon = isRecon(app) ? await loadReconDetails(app) : null;
 
@@ -936,7 +1025,7 @@
         pole = p;
       }
 
-      renderDrawer(app, currentReqs, pole);
+      renderDrawer(current, currentReqs, pole);
       if (document.getElementById('acctNo') && !document.getElementById('acctNo').value) fillNextAccountNumber(false);
     }
 
