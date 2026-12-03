@@ -1520,10 +1520,30 @@
         'PMES schedule saved. The applicant can now see it in the app.',
         notice);
     }
+    // Shows the message inside the Next step card, right below the buttons
+    function inlineNotice(text) {
+      const card = document.getElementById('nextStepCard');
+      if (!card) { toast(text, false); return; }
+      let box = document.getElementById('inlineNotice');
+      if (!box) {
+        box = document.createElement('div');
+        box.id = 'inlineNotice';
+        box.setAttribute('role', 'alert');
+        box.className = 'mt-3 px-4 py-3 rounded-lg text-sm font-semibold bg-danger-100 text-danger-600 border border-danger-600/30';
+        const remarks = document.getElementById('inspRemarks');
+        if (remarks && remarks.nextElementSibling) remarks.nextElementSibling.after(box);
+        else card.appendChild(box);
+      }
+      box.textContent = text;
+      box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      clearTimeout(box._timer);
+      box._timer = setTimeout(() => box.remove(), 8000);
+    }
+
     // Sequence guard: a step cannot be recorded before its scheduled date and time
     function notYet(schedule, what) {
       if (schedule && new Date(schedule) > new Date()) {
-        toast(`This action is not yet available. The ${what} is scheduled for ${fmtDate(schedule)}. Please proceed on or after the scheduled date and time.`, false);
+        inlineNotice(`This action is not yet available. The ${what} is scheduled for ${fmtDate(schedule)}. Please proceed on or after the scheduled date and time.`);
         return true;
       }
       return false;
