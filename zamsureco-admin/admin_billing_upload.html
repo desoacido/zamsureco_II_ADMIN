@@ -3,169 +3,68 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>ZAMSURECO II — Billing Statements</title>
+<title>ZAMSURECO II — Billing Statements (SOA Sync)</title>
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
 <script src="theme.js"></script>
-<script src="personnel.js"></script>
 <script>
-  tailwind.config = {
-    theme: {
-      extend: {
-        colors: {
-          ink:    { 900:'#12203A', 800:'#1B2E4F', 700:'#2A4166' },
-          paper:  { 50:'#F5F3EE', 100:'#EFEDE6' },
-          line:   '#DBD8CF',
-          copper: { 500:'#B9722E', 100:'#F3E4D2' },
-          ok:     { 600:'#3F7857', 100:'#E1EBE3' },
-          danger: { 600:'#A33B34', 100:'#F2E1DF' },
-          info:   { 600:'#2F5D8A', 100:'#DEE7EF' },
-          brand:  { 50:'#EEF1FB', 100:'#DDE3F7', 200:'#C5CCDA', 700:'#1A2B9E', 800:'#0D2E63', 900:'#0B1555' },
-          navy:   { 900:'#0B1555' },
-          gold:   { 100:'#FCEACB', 500:'#C28A1A', 700:'#8A5A12' },
-        },
-        fontFamily: {
-          sans: ['"IBM Plex Sans"','system-ui','sans-serif'],
-          mono: ['"IBM Plex Mono"','ui-monospace','monospace'],
-        },
-        borderRadius: { DEFAULT: '3px' }
-      }
-    }
-  }
+  tailwind.config = { theme: { extend: {
+    colors: {
+      ink: { 900:'#12203A', 700:'#2A4166' },
+      paper: { 50:'#F5F3EE', 100:'#EFEDE6' },
+      line: '#DBD8CF',
+      navy: { 900:'#0B1555', 800:'#0D2E63' },
+      gold: { 100:'#FCEACB', 500:'#C28A1A', 700:'#8A5A12' },
+    },
+    fontFamily: { sans: ['"IBM Plex Sans"','system-ui','sans-serif'], mono: ['"IBM Plex Mono"','ui-monospace','monospace'] }
+  } } }
 </script>
 <style>
-  /* ===== Page-level ===== */
   body { font-family: 'IBM Plex Sans', system-ui, sans-serif; }
   .num { font-family: 'IBM Plex Mono', ui-monospace, monospace; font-variant-numeric: tabular-nums; }
-  
-  /* ===== Header hamburger ===== */
-  .hamburger-btn {
-    width: 40px; height: 40px; border-radius: 10px;
-    background: #fff; border: 1px solid #DBD8CF;
-    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
-    cursor: pointer; flex-shrink: 0; transition: background .12s;
-  }
-  .hamburger-btn:hover { background: #F5F3EE; }
-  .hamburger-btn .bar { display: block; width: 16px; height: 2px; background: #2A4166; border-radius: 999px; }
+  .hamburger-btn { width:40px; height:40px; border-radius:10px; background:#fff; border:1px solid #DBD8CF; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; flex-shrink:0; }
+  .hamburger-btn .bar { width:16px; height:2px; background:#2A4166; border-radius:999px; }
 
-  /* ===== Buttons ===== */
-  .btn-primary, .btn-ok, .btn-danger, .btn-ghost {
-    display: inline-flex; align-items: center; gap: 6px; justify-content: center;
-    padding: 8px 14px; border-radius: 8px; font-size: 13px; font-weight: 600;
-    border: 1px solid transparent; transition: transform .12s, box-shadow .12s, filter .12s;
-    cursor: pointer; white-space: nowrap;
-  }
-  .btn-primary { background: #0D2E63; color: #fff; box-shadow: 0 2px 8px rgba(13,46,99,.18); }
-  .btn-primary:hover:not(:disabled) { filter: brightness(1.06); transform: translateY(-1px); box-shadow: 0 4px 12px rgba(13,46,99,.22); }
-  .btn-primary:disabled { background: #9AA3B2; cursor: not-allowed; box-shadow: none; }
+  .btn { display:inline-flex; align-items:center; justify-content:center; gap:6px; padding:9px 16px; border-radius:8px; font-size:13px; font-weight:600; border:1px solid transparent; cursor:pointer; white-space:nowrap; transition:filter .12s, background .12s; }
+  .btn-primary { background:#0B1555; color:#fff; }
+  .btn-primary:hover:not(:disabled) { filter:brightness(1.15); }
+  .btn-primary:disabled { background:#9AA3B2; cursor:not-allowed; }
+  .btn-ghost { background:#fff; color:#0B1555; border-color:#9AA3B2; }
+  .btn-ghost:hover { background:#F7F8FA; }
+  .btn-ok { background:#3F7857; color:#fff; }
+  .btn-sm { padding:6px 14px; border-radius:6px; background:#fff; color:#0B1555; border:1px solid #0B1555; font-size:13px; font-weight:500; }
+  .btn-sm:hover { background:#EEF1FB; }
+  .btn:focus-visible, .btn-sm:focus-visible, .field:focus-visible, .tab:focus-visible, .kpi:focus-visible { outline:2px solid #C28A1A; outline-offset:2px; }
 
-  .btn-ok { background: #3F7857; color: #fff; box-shadow: 0 2px 8px rgba(63,120,87,.18); }
-  .btn-ok:hover:not(:disabled) { filter: brightness(1.06); transform: translateY(-1px); }
+  .field { width:100%; padding:9px 12px; background:#fff; border:1px solid #DBD8CF; border-radius:8px; font-size:14px; }
+  .field:focus { outline:none; border-color:#0D2E63; box-shadow:0 0 0 2px rgba(13,46,99,.18); }
 
-  .btn-danger { background: #A33B34; color: #fff; box-shadow: 0 2px 8px rgba(163,59,52,.18); }
-  .btn-danger:hover:not(:disabled) { filter: brightness(1.06); transform: translateY(-1px); }
+  .kpi { background:#fff; border:1px solid #DDE3EC; border-left:5px solid var(--accent); border-radius:8px; padding:16px 20px; text-align:left; width:100%; cursor:pointer; transition:box-shadow .15s; }
+  .kpi:hover { box-shadow:0 4px 14px rgba(11,21,85,.10); }
+  .kpi-label { font-size:13px; font-weight:600; color:#12203A; text-transform:uppercase; letter-spacing:.01em; }
+  .kpi-value { font-size:34px; line-height:1.15; font-weight:700; color:var(--accent); margin-top:4px; font-variant-numeric:tabular-nums; }
 
-  .btn-ghost { background: #fff; color: #0D2E63; border: 1px solid #DBD8CF; box-shadow: 0 1px 3px rgba(11,21,85,.06); }
-  .btn-ghost:hover:not(:disabled) { background: #F7F8FA; transform: translateY(-1px); box-shadow: 0 2px 6px rgba(11,21,85,.1); }
+  .tab { padding:8px 14px; font-size:14px; font-weight:500; color:#12203A; border:2px solid transparent; border-radius:8px; }
+  .tab:hover { background:#F5F3EE; }
+  .tab.active { border-color:#C28A1A; font-weight:600; background:#fff; }
 
-  .icon-btn {
-    width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center;
-    border-radius: 8px; color: #4A5372; transition: all .12s;
-  }
-  .icon-btn:hover { background: #EEF1FB; color: #0D2E63; transform: translateY(-1px); }
-  .icon-btn.danger:hover { background: #F2E1DF; color: #A33B34; }
-  .icon-btn.warning:hover { background: #FCEACB; color: #8A5A12; }
-  .icon-btn svg { width: 17px; height: 17px; }
+  .pill { display:inline-block; padding:3px 12px; border-radius:6px; font-size:13px; font-weight:500; white-space:nowrap; }
+  .pill-current { background:#CFE4F8; color:#14436F; }
+  .pill-overdue { background:#F0D3B8; color:#7A3E10; }
+  .pill-cut { background:#F5D0CC; color:#8C2A22; }
+  .pill-disc { background:#F5C2C2; color:#8C1F1F; }
+  .pill-settled { background:#C8EBC2; color:#1E5A2A; }
 
-  /* ===== Form Fields ===== */
-  .field {
-    width: 100%; padding: 8px 10px; background: #F5F3EE; border: 1px solid #DBD8CF;
-    border-radius: 6px; font-size: 13px; transition: box-shadow .12s, border-color .12s;
-  }
-  .field:focus { outline: none; border-color: #0D2E63; box-shadow: 0 0 0 2px rgba(13,46,99,0.18); background: #fff; }
-  .field:disabled { opacity: .55; cursor: not-allowed; }
+  .app-table thead th { position:sticky; top:0; background:#F3EBDD; color:#12203A; font-size:12px; font-weight:600; letter-spacing:.03em; text-transform:uppercase; padding:12px 16px; white-space:nowrap; border-bottom:1px solid #DBD8CF; }
+  .app-table tbody tr:hover { background:#FAF8F3; }
+  .scroll-box { overflow:auto; scrollbar-width:thin; }
 
-  /* ===== KPI Cards ===== */
-  .kpi-card {
-    position: relative; display: flex; align-items: center; gap: 12px;
-    background: #fff; border: 1px solid #DDE3EC; border-left: 3px solid var(--accent, #0D2E63);
-    border-radius: 10px; box-shadow: 0 2px 6px rgba(11,21,85,.05);
-    padding: 14px 16px; min-height: 72px; cursor: pointer; text-align: left; width: 100%;
-    transition: border-color .15s, box-shadow .15s, transform .15s, background .15s;
-    overflow: hidden;
-  }
-  .kpi-card:hover { background: #FCFCFD; box-shadow: 0 6px 18px rgba(11,21,85,.10); transform: translateY(-2px); }
-  .kpi-card::after {
-    content: "›"; position: absolute; right: 12px; top: 50%;
-    transform: translateY(-50%) translateX(4px);
-    font-size: 20px; font-weight: 700; color: var(--accent, #0D2E63);
-    opacity: 0; transition: opacity .15s, transform .15s; pointer-events: none;
-  }
-  .kpi-card:hover::after { opacity: 1; transform: translateY(-50%) translateX(0); }
-  .kpi-card[aria-pressed="true"] { box-shadow: inset 0 -3px 0 #C28A1A, 0 2px 6px rgba(11,21,85,.05); }
-
-  .kpi-card .kpi-icon {
-    width: 38px; height: 38px; border-radius: 8px;
-    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
-  }
-  .kpi-card .kpi-icon svg { width: 20px; height: 20px; }
-  .kpi-card .kpi-label {
-    font-size: 10px; line-height: 1.2; font-weight: 600; letter-spacing: .02em;
-    text-transform: uppercase; color: #6B7280; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  }
-  .kpi-card .kpi-value {
-    font-size: 22px; line-height: 1.1; font-weight: 700; color: #0B1555;
-    font-variant-numeric: tabular-nums; margin-top: 2px;
-    display: flex; align-items: baseline; gap: 6px;
-  }
-  .kpi-card .kpi-sub { font-size: 11px; font-weight: 500; color: #6B7280; font-variant-numeric: tabular-nums; }
-
-  /* ===== Tabs ===== */
-  .page-tab { padding: 10px 4px; margin-right: 24px; font-size: 14px; font-weight: 500; color: #4A5372; border-bottom: 3px solid transparent; transition: color .12s, border-color .12s; }
-  .page-tab:hover { color: #0D2E63; }
-  .page-tab.active { color: #0B1555; font-weight: 600; border-bottom-color: #C28A1A; }
-
-  /* ===== Table & Scroll Box ===== */
-  .scroll-box { overflow-y: auto; scrollbar-width: thin; scrollbar-color: #C5CCDA #F3F5FD; }
-  .scroll-box::-webkit-scrollbar { width: 8px; height: 8px; }
-  .scroll-box::-webkit-scrollbar-track { background: #F3F5FD; border-radius: 4px; }
-  .scroll-box::-webkit-scrollbar-thumb { background: #C5CCDA; border-radius: 4px; border: 2px solid #F3F5FD; }
-  .scroll-box::-webkit-scrollbar-thumb:hover { background: #A9B3C6; }
-  
-  #tableWrapper.scroll-box { max-height: none; min-height: 280px; }
-  @media (max-height: 640px) { #tableWrapper.scroll-box { min-height: 200px; } }
-
-  .app-table thead th {
-    position: sticky; top: 0; z-index: 1;
-    background: #F7F8FA; color: #4A5372;
-    font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase;
-    padding: 10px 16px; border-bottom: 1px solid #DDE3EC;
-    white-space: nowrap;
-  }
-  .app-table tbody tr { transition: background .12s; }
-  .app-table tbody tr:hover { background: #F8FAFF; }
-
-  /* Fix table stretching in flex containers */
-  #statementBody { vertical-align: top; }
-  #statementBody tr { height: 1px; }
-  #statementBody td { vertical-align: middle; }
-
-  /* ===== Drop Zone ===== */
-  .drop-zone { border: 2px dashed #C8CEDD; transition: all .15s ease; }
-  .drop-zone.drag-over { border-color: #C28A1A; background: #FFFBE6; }
-
-  /* ===== Toast & Modals ===== */
-  .toast-in { animation: toastIn .2s ease; }
-  @keyframes toastIn { from { opacity:0; transform: translateY(8px); } to { opacity:1; transform: translateY(0); } }
-  /* Modals: naka-center kapag binuksan (ang JS ay nag-a-alis lang ng "hidden") */
-  #payModal:not(.hidden),
-  #settingsModal:not(.hidden),
-  #discModal:not(.hidden) {
-    display: flex;
-  }
+  .modal:not(.hidden) { display:flex; }
+  @media (prefers-reduced-motion: no-preference) { .toast-in { animation: toastIn .2s ease; } }
+  @keyframes toastIn { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:none; } }
 </style>
 </head>
 <body class="bg-paper-50 text-ink-900 font-sans overflow-x-hidden">
@@ -173,1378 +72,313 @@
   <div id="sidebar-root"></div>
 
   <div class="main-content !p-0 flex-1 flex flex-col h-screen overflow-hidden">
-    <!-- ===== Navbar ===== -->
-    <nav class="bg-white border-b border-line px-6 h-16 flex justify-between items-center flex-shrink-0">
+    <!-- Header -->
+    <header class="bg-paper-50 border-b border-line px-6 py-4 flex flex-wrap items-center justify-between gap-4 flex-shrink-0">
       <div class="flex items-center gap-4">
-        <button class="hamburger-btn" id="sidebarToggle" aria-label="Toggle navigation menu">
-          <span class="bar"></span>
-          <span class="bar"></span>
-          <span class="bar"></span>
-        </button>
+        <button class="hamburger-btn" id="sidebarToggle" aria-label="Toggle navigation menu"><span class="bar"></span><span class="bar"></span><span class="bar"></span></button>
         <div>
-          <h1 class="text-lg font-semibold text-ink-900 leading-tight">Billing Statements</h1>
-          <p class="text-xs text-ink-700">Monthly bills of members, payments, and uploads</p>
+          <h1 class="text-2xl font-bold text-ink-900 leading-tight">Billing Statements (SOA Sync)</h1>
+          <p class="text-sm text-ink-700">Upload &amp; publish monthly consumer statements for mobile app viewing only</p>
         </div>
       </div>
-      <!-- Alert bell: overdue and due-soon statements -->
-      <div class="relative" id="alertWrap">
-        <button id="alertBtn" class="btn-ghost relative" style="padding:8px 10px" aria-label="Billing alerts">
-          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
-          <span id="alertCount" class="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-danger-600 text-white text-[11px] font-semibold items-center justify-center" style="display:none">0</span>
-        </button>
-        <div id="alertPanel" class="absolute right-0 mt-2 w-80 bg-white border border-line rounded-lg shadow-xl z-[400] overflow-hidden" style="display:none">
-          <div class="px-4 py-3 border-b border-line text-sm font-semibold text-ink-900">Needs attention</div>
-          <div id="alertList" class="max-h-96 overflow-y-auto"></div>
-        </div>
+      <button id="openUpload" class="btn btn-primary">Upload Billing CSV</button>
+    </header>
+
+    <main class="flex-1 min-h-0 p-4 lg:p-6 flex flex-col gap-4 overflow-y-auto">
+      <!-- Info note -->
+      <div class="flex items-start gap-3 bg-[#D9E8F7] border border-[#B9D2EB] rounded-lg px-4 py-3 text-sm text-ink-900 flex-shrink-0">
+        <svg class="w-5 h-5 mt-0.5 flex-shrink-0 text-[#2F5D8A]" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 100 20 10 10 0 000-20zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>
+        <p><b>Note:</b> Consumer app is configured for SOA Viewing Only. Payments are settled over-the-counter at ZAMSURECO II offices or authorized payment centers.</p>
       </div>
-    </nav>
 
-    <!-- ===== Main (flex fill layout) ===== -->
-    <main class="flex-1 min-h-0 p-4 lg:p-6 flex flex-col">
-      <div class="flex-1 min-h-0 flex flex-col gap-4 lg:gap-5">
-
-        <!-- Page tabs -->
-        <div class="border-b border-line flex items-end justify-between flex-shrink-0">
-          <div class="flex">
-            <button class="page-tab" data-tab="statements">Statements</button>
-            <button class="page-tab" data-tab="upload">Upload CSV</button>
-            <button class="page-tab" data-tab="accounts">Accounts</button>
-          </div>
-          <button id="openSettings" class="mb-2 btn-ghost">
-            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09a1.65 1.65 0 00-1-1.51 1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 110-4h.09a1.65 1.65 0 001.51-1 1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 114 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 110 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
-            Billing settings
-          </button>
-        </div>
-
-        <!-- =========================================================
-             TAB 1: STATEMENTS
-             ========================================================= -->
-        <section id="tabStatements" class="flex-1 min-h-0 flex flex-col gap-4 lg:gap-5">
-
-          <!-- KPI Cards -->
-          <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 flex-shrink-0">
-            <button class="kpi-card" data-filter="unpaid" style="--accent:#C28A1A;" aria-pressed="false">
-              <span class="kpi-icon bg-gold-100 text-gold-700">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-              </span>
-              <div class="kpi-text min-w-0">
-                <span class="kpi-label">Unpaid</span>
-                <span class="kpi-value" id="sumUnpaid">–</span>
-                <span class="kpi-sub mt-0.5" id="sumUnpaidTotal"></span>
-              </div>
-            </button>
-            
-            <button class="kpi-card" data-filter="overdue" style="--accent:#A33B34;" aria-pressed="false">
-              <span class="kpi-icon bg-danger-100 text-danger-600">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-              </span>
-              <div class="kpi-text min-w-0">
-                <span class="kpi-label">Overdue</span>
-                <span class="kpi-value text-danger-600" id="sumOverdue">–</span>
-                <span class="kpi-sub mt-0.5" id="sumOverdueTotal"></span>
-              </div>
-            </button>
-
-            <button class="kpi-card" data-filter="disconnection" style="--accent:#A33B34;" aria-pressed="false">
-              <span class="kpi-icon bg-danger-100 text-danger-600">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18.36 6.64a9 9 0 11-12.73 0"/><path d="M12 2v10"/></svg>
-              </span>
-              <div class="kpi-text min-w-0">
-                <span class="kpi-label">For Disconnection</span>
-                <span class="kpi-value text-danger-600" id="sumDisc">–</span>
-                <span class="kpi-sub mt-0.5" id="sumDiscNote"></span>
-              </div>
-            </button>
-
-            <button class="kpi-card" data-filter="paid" style="--accent:#3F7857;" aria-pressed="false">
-              <span class="kpi-icon bg-ok-100 text-ok-600">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
-              </span>
-              <div class="kpi-text min-w-0">
-                <span class="kpi-label">Paid</span>
-                <span class="kpi-value text-ok-600" id="sumPaid">–</span>
-                <span class="kpi-sub mt-0.5" id="sumPaidTotal"></span>
-              </div>
-            </button>
-          </div>
-
-          <!-- Table Card (fills remaining space) -->
-          <section class="bg-white border border-line rounded-lg overflow-hidden flex-1 flex flex-col min-h-0">
-            <header class="px-5 py-4 border-b border-line flex flex-wrap items-end justify-between gap-4 flex-shrink-0">
-              <div>
-                <h2 class="text-sm font-semibold text-ink-900 section-head">Statements</h2>
-                <p class="text-xs text-ink-700 mt-1" id="listCaption">—</p>
-              </div>
-              <div class="flex items-center gap-2 flex-wrap">
-                <select id="statusFilter" class="field" style="width:auto;min-width:140px">
-                  <option value="all">All statements</option>
-                  <option value="unpaid">Unpaid</option>
-                  <option value="overdue">Overdue</option>
-                  <option value="disconnection">For disconnection</option>
-                  <option value="disconnected">Disconnected accounts</option>
-                  <option value="paid">Paid</option>
-                </select>
-                <div class="relative">
-                  <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-700/50" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-                  <input id="searchInput" type="search" placeholder="Search account no. or name..."
-                         class="field pl-9" style="width:240px">
-                </div>
-              </div>
-            </header>
-
-            <div class="flex-1 min-h-0 flex flex-col">
-              <div id="tableWrapper" class="scroll-box flex-1 min-h-0">
-                <table class="app-table w-full text-left border-collapse text-sm">
-                  <thead>
-                    <tr>
-                      <th class="px-5">Account</th>
-                      <th class="px-4">Billing month</th>
-                      <th class="px-4 text-right">kWh</th>
-                      <th class="px-4 text-right">Amount</th>
-                      <th class="px-4">Due date</th>
-                      <th class="px-4">Status</th>
-                      <th class="px-5 text-right">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody id="statementBody" class="divide-y divide-line">
-                    <tr><td colspan="7" class="px-5 py-10 text-center text-ink-700">Loading…</td></tr>
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </section>
-        </section>
-
-        <!-- =========================================================
-             TAB 2: UPLOAD CSV
-             ========================================================= -->
-        <!-- =========================================================
-             TAB 3: ACCOUNTS (energized accounts and statement coverage)
-             ========================================================= -->
-        <section id="tabAccounts" class="flex-1 min-h-0 hidden flex-col gap-4 lg:gap-5 overflow-y-auto">
-          <div class="flex flex-wrap items-end justify-between gap-3 flex-shrink-0">
-            <div>
-              <h2 class="text-sm font-semibold text-ink-900">Energized accounts</h2>
-              <p class="text-xs text-ink-700 mt-1">Only energized members get statements. Pick a billing month to check coverage.</p>
-            </div>
-            <div class="flex items-center gap-2">
-              <label class="text-xs font-medium text-ink-700" for="acctMonth">Billing month</label>
-              <select id="acctMonth" class="field" style="width:auto;min-width:180px"></select>
-            </div>
-          </div>
-
-          <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 flex-shrink-0">
-            <div class="kpi-card" style="--accent:#0D2E63;">
-              <div class="kpi-text min-w-0">
-                <span class="kpi-label">Energized accounts</span>
-                <span class="kpi-value" id="accEnergized">–</span>
-              </div>
-            </div>
-            <div class="kpi-card" style="--accent:#C28A1A;">
-              <div class="kpi-text min-w-0">
-                <span class="kpi-label">Unpaid</span>
-                <span class="kpi-value" id="accUnpaid">–</span>
-                <span class="kpi-sub mt-0.5">not yet due</span>
-              </div>
-            </div>
-            <div class="kpi-card" style="--accent:#8A5A12;">
-              <div class="kpi-text min-w-0">
-                <span class="kpi-label">Due soon</span>
-                <span class="kpi-value" id="accDue">–</span>
-                <span class="kpi-sub mt-0.5">within 3 days</span>
-              </div>
-            </div>
-            <div class="kpi-card" style="--accent:#A33B34;">
-              <div class="kpi-text min-w-0">
-                <span class="kpi-label">Overdue</span>
-                <span class="kpi-value text-danger-600" id="accOverdue">–</span>
-                <span class="kpi-sub mt-0.5">subject for disconnection</span>
-              </div>
-            </div>
-          </div>
-
-          <section class="bg-white border border-line rounded-lg overflow-hidden flex-1 flex flex-col min-h-0">
-            <header class="px-5 py-4 border-b border-line flex flex-wrap items-center justify-between gap-3 flex-shrink-0">
-              <p class="text-xs text-ink-700" id="accCaption">—</p>
-              <div class="flex items-center gap-2 flex-wrap">
-                <select id="accFilter" class="field" style="width:auto;min-width:160px">
-                  <option value="all">All energized</option>
-                  <option value="nobill">No bill yet</option>
-                  <option value="unpaid">Unpaid</option>
-                  <option value="due">Due soon</option>
-                  <option value="overdue">Overdue</option>
-                  <option value="paid">Paid</option>
-                </select>
-                <div class="relative">
-                  <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-700/50" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-                  <input id="accSearch" type="search" placeholder="Search account no. or name..." class="field pl-9" style="width:240px">
-                </div>
-                <button type="button" id="accDownload" class="btn-primary">Download list (CSV)</button>
-              </div>
-            </header>
-
-            <div class="scroll-box flex-1 min-h-0" style="min-height:280px">
-              <table class="app-table w-full text-left border-collapse text-sm">
-                <thead>
-                  <tr>
-                    <th class="px-5">Account</th>
-                    <th class="px-4">Name</th>
-                    <th class="px-4">Address</th>
-                    <th class="px-4">Date energized</th>
-                    <th class="px-4">Bill status</th>
-                    <th class="px-5 text-right">Action</th>
-                  </tr>
-                </thead>
-                <tbody id="accBody" class="divide-y divide-line">
-                  <tr><td colspan="6" class="px-5 py-10 text-center text-ink-700">Loading…</td></tr>
-                </tbody>
-              </table>
-            </div>
-          </section>
-        </section>
-
-        <section id="tabUpload" class="flex-1 min-h-0 hidden overflow-y-auto">
-          <div class="max-w-4xl mx-auto space-y-5 pb-6">
-            
-            <div id="diagBanner" class="hidden bg-danger-100 border border-danger-600/30 text-danger-600 text-sm rounded-lg p-4 flex-shrink-0"></div>
-            <div id="successBanner" class="hidden bg-ok-100 border border-ok-600/30 text-ok-600 text-sm rounded-lg p-4 flex-shrink-0"></div>
-
-            <!-- Step 1: Batch Info -->
-            <div class="bg-white rounded-lg border border-line p-5 shadow-sm">
-              <h3 class="text-sm font-semibold text-ink-900 mb-4 section-head">1. Batch Information</h3>
-              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <label class="block text-xs font-medium text-ink-700 mb-1.5">Batch Name</label>
-                  <input type="text" id="batchNameInput" placeholder="e.g. July 2026 - Ipil Zone A" class="field">
-                </div>
-                <div>
-                  <label class="block text-xs font-medium text-ink-700 mb-1.5">Billing Month</label>
-                  <input type="month" id="billingMonthInput" class="field">
-                </div>
-                <div>
-                  <label class="block text-xs font-medium text-ink-700 mb-1.5">Zone Code (optional)</label>
-                  <input type="text" id="zoneCodeInput" placeholder="e.g. IPIL-A" class="field">
-                </div>
-                <div>
-                  <label class="block text-xs font-medium text-ink-700 mb-1.5">Uploaded By</label>
-                  <input type="text" id="uploadedByInput" placeholder="Your name" class="field">
-                </div>
-              </div>
-            </div>
-
-            <!-- Step 2: File Upload -->
-            <div class="bg-white rounded-lg border border-line p-5 shadow-sm">
-              <h3 class="text-sm font-semibold text-ink-900 mb-4 section-head">2. Upload CSV File</h3>
-              <div id="dropZone" class="drop-zone rounded-xl p-10 text-center cursor-pointer bg-paper-50 hover:bg-white transition-colors">
-                <svg class="w-8 h-8 mx-auto mb-2 text-ink-700/40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/></svg>
-                <label class="inline-block btn-primary cursor-pointer">
-                  Choose File
-                  <input type="file" id="fileInput" accept=".csv" class="hidden">
-                </label>
-                <p class="text-xs text-ink-700 mt-3">or drag and drop the CSV here</p>
-                <p id="fileNameLabel" class="text-xs font-semibold text-brand-800 mt-1"></p>
-              </div>
-            </div>
-
-            <!-- Step 3: Preview -->
-            <div id="previewSection" class="hidden bg-white rounded-lg border border-line p-5 shadow-sm">
-              <div class="flex justify-between items-center mb-4 flex-wrap gap-2">
-                <h3 class="text-sm font-semibold text-ink-900 section-head">3. Preview (<span id="rowCount">0</span> records)</h3>
-                <span id="parseWarning" class="hidden text-xs font-semibold text-gold-700 bg-gold-100 border border-gold-500/40 px-3 py-1.5 rounded-md"></span>
-              </div>
-              
-              <div class="overflow-x-auto border border-line rounded-lg max-h-[400px]">
-                <table class="w-full text-left text-xs">
-                  <thead class="sticky top-0 bg-paper-50">
-                    <tr class="text-ink-700 font-semibold uppercase tracking-wide border-b border-line">
-                      <th class="p-3 whitespace-nowrap">Acct No</th>
-                      <th class="p-3">Name</th>
-                      <th class="p-3">Address</th>
-                      <th class="p-3 text-right">kWh Used</th>
-                      <th class="p-3 text-right">Total Billed</th>
-                      <th class="p-3">Due Date</th>
-                    </tr>
-                  </thead>
-                  <tbody id="previewTableBody" class="divide-y divide-line num"></tbody>
-                </table>
-              </div>
-
-              <div class="mt-5 flex justify-end gap-2.5">
-                <button onclick="resetUpload()" class="btn-ghost">Cancel</button>
-                <button id="confirmUploadBtn" onclick="confirmUpload()" class="btn-primary">Confirm & Upload to Database</button>
-              </div>
-            </div>
-            
-          </div>
-        </section>
-
+      <!-- KPIs -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 flex-shrink-0">
+        <button class="kpi" data-tab="all" style="--accent:#0B1555"><div class="kpi-label">Published Statements:</div><div class="kpi-value" id="kPub">–</div></button>
+        <button class="kpi" data-tab="all" data-cat="current" style="--accent:#2B6CB0"><div class="kpi-label">Current / Unpaid:</div><div class="kpi-value" id="kCur">–</div></button>
+        <button class="kpi" data-tab="overdue" style="--accent:#B9722E"><div class="kpi-label">Past Due / Overdue:</div><div class="kpi-value" id="kOver">–</div></button>
+        <button class="kpi" data-tab="overdue" data-cat="cut" style="--accent:#B3261E"><div class="kpi-label">For Disconnection / Cut:</div><div class="kpi-value" id="kCut">–</div></button>
       </div>
+
+      <!-- Table card -->
+      <section class="bg-white border border-line rounded-lg flex flex-col min-h-[320px] flex-1">
+        <div class="px-5 py-4 flex flex-wrap items-center justify-between gap-3 border-b border-line">
+          <div class="flex flex-wrap gap-1" role="tablist" id="tabs">
+            <button class="tab active" data-tab="all" role="tab">All Statements</button>
+            <button class="tab" data-tab="overdue" role="tab">Overdue Notices</button>
+            <button class="tab" data-tab="disconnected" role="tab">Disconnected</button>
+            <button class="tab" data-tab="settled" role="tab">Settled / Cleared</button>
+          </div>
+          <div class="relative w-full sm:w-80">
+            <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-700/60" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <input id="search" type="search" placeholder="Search Account No. or Consumer..." class="field pl-9" aria-label="Search statements">
+          </div>
+        </div>
+        <div class="scroll-box flex-1 min-h-0">
+          <table class="app-table w-full text-left text-sm border-collapse">
+            <thead><tr>
+              <th>Account No. &amp; Consumer</th><th>Billing Period</th><th>Consumption</th><th>Amount Due</th><th>Due Date</th><th>SOA / Line Status</th><th>Action</th>
+            </tr></thead>
+            <tbody id="rows" class="divide-y divide-line"><tr><td colspan="7" class="px-5 py-12 text-center text-ink-700">Loading…</td></tr></tbody>
+          </table>
+        </div>
+        <p id="caption" class="px-5 py-3 text-xs text-ink-700 border-t border-line"></p>
+      </section>
     </main>
   </div>
 
-  <!-- ===== Record Payment Modal ===== -->
-  <div id="payModal" class="hidden fixed inset-0 z-[500] items-center justify-center p-4" style="background:rgba(11,21,85,0.45)">
-    <div class="bg-white rounded-lg border border-line shadow-2xl w-full max-w-md">
-      <div class="px-6 pt-6 pb-4">
-        <div class="flex items-start gap-3">
-          <div class="w-10 h-10 rounded-full bg-ok-100 flex items-center justify-center flex-shrink-0 text-ok-600">
-            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
-          </div>
-          <div class="flex-1">
-            <h3 class="text-base font-semibold text-ink-900">Record payment</h3>
-            <p class="text-sm text-ink-700 mt-1" id="payInfo"></p>
-          </div>
+  <!-- Upload modal -->
+  <div id="upModal" class="modal hidden fixed inset-0 z-[500] items-center justify-center p-4" style="background:rgba(11,21,85,.45)">
+    <div class="bg-white rounded-lg shadow-2xl w-full max-w-xl max-h-[92vh] overflow-y-auto">
+      <div class="px-6 pt-6 pb-2">
+        <h2 class="text-lg font-semibold">Upload Billing CSV</h2>
+        <p class="text-sm text-ink-700 mt-1">Statements appear in the member app once uploaded. Members must be energized and have an account number.</p>
+      </div>
+      <div class="px-6 py-4 space-y-4">
+        <div id="upError" class="hidden bg-[#F5D0CC] text-[#8C2A22] text-sm rounded-lg p-3"></div>
+        <div class="grid sm:grid-cols-2 gap-4">
+          <div><label class="block text-xs font-medium mb-1.5" for="upMonth">Billing month</label><input type="month" id="upMonth" class="field"></div>
+          <div><label class="block text-xs font-medium mb-1.5" for="upName">Batch name (optional)</label><input type="text" id="upName" class="field" placeholder="e.g. Nov 2026 - Zone A"></div>
         </div>
-        
-        <div class="mt-4 space-y-4">
-          <div>
-            <label class="block text-xs font-medium text-ink-700 mb-1.5">Official receipt (OR) number</label>
-            <input id="payOr" type="text" class="field num" placeholder="7 digits, e.g. 0012345" maxlength="7" inputmode="numeric">
-          </div>
-          <div>
-            <label class="block text-xs font-medium text-ink-700 mb-1.5">Date paid</label>
-            <input id="payDate" type="date" class="field">
+        <div>
+          <label class="block text-xs font-medium mb-1.5" for="upFile">CSV file</label>
+          <input type="file" id="upFile" accept=".csv" class="field">
+          <p class="text-xs text-ink-700 mt-1.5">Required columns: <span class="num">acct_no, acct_name, due_date, kwh_used, total_billed</span></p>
+        </div>
+        <div id="upPreview" class="hidden">
+          <p class="text-sm font-semibold"><span id="upCount">0</span> statements ready</p>
+          <p id="upWarn" class="hidden text-xs font-semibold text-gold-700 bg-gold-100 rounded px-3 py-1.5 mt-2"></p>
+          <div class="border border-line rounded-lg mt-2 overflow-x-auto">
+            <table class="w-full text-xs"><tbody id="upSample" class="divide-y divide-line num"></tbody></table>
           </div>
         </div>
       </div>
       <div class="px-6 py-4 bg-paper-50 border-t border-line flex justify-end gap-2 rounded-b-lg">
-        <button id="payCancel" class="btn-ghost">Cancel</button>
-        <button id="paySave" class="btn-ok">Mark as paid</button>
+        <button class="btn btn-ghost" id="upCancel">Cancel</button>
+        <button class="btn btn-primary" id="upConfirm" disabled>Publish statements</button>
       </div>
     </div>
   </div>
 
-  <!-- ===== Billing Settings Modal ===== -->
-  <div id="settingsModal" class="hidden fixed inset-0 z-[500] items-center justify-center p-4" style="background:rgba(11,21,85,0.45)">
-    <div class="bg-white rounded-lg border border-line shadow-2xl w-full max-w-md">
+  <!-- Manage modal -->
+  <div id="mgModal" class="modal hidden fixed inset-0 z-[500] items-center justify-center p-4" style="background:rgba(11,21,85,.45)">
+    <div class="bg-white rounded-lg shadow-2xl w-full max-w-md">
       <div class="px-6 pt-6 pb-4">
-        <div class="flex items-start gap-3">
-          <div class="w-10 h-10 rounded-full bg-brand-50 flex items-center justify-center flex-shrink-0 text-brand-700">
-            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09a1.65 1.65 0 00-1-1.51 1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 110-4h.09a1.65 1.65 0 001.51-1 1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 114 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 110 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
-          </div>
-          <div class="flex-1">
-            <h3 class="text-base font-semibold text-ink-900">Billing settings</h3>
-            <p class="text-sm text-ink-700 mt-1">Based on ZAMSURECO II policy. Changes apply right away to the admin site and the member app.</p>
-          </div>
-        </div>
-        
-        <div class="mt-4 space-y-4">
-          <div>
-            <label class="block text-xs font-medium text-ink-700 mb-1.5">Days after due date before disconnection</label>
-            <input id="setDays" type="number" min="1" class="field num">
-          </div>
-          <div>
-            <label class="block text-xs font-medium text-ink-700 mb-1.5">Reconnection fee (₱)</label>
-            <input id="setFee" type="number" min="0" step="0.01" class="field num">
-          </div>
-        </div>
+        <h2 class="text-lg font-semibold" id="mgName">—</h2>
+        <p class="num text-xs text-ink-700 mt-1" id="mgAcct">—</p>
+        <dl class="mt-4 text-sm divide-y divide-line" id="mgBody"></dl>
+        <p class="text-xs text-ink-700 mt-4" id="mgHelp"></p>
       </div>
       <div class="px-6 py-4 bg-paper-50 border-t border-line flex justify-end gap-2 rounded-b-lg">
-        <button id="settingsCancel" class="btn-ghost">Cancel</button>
-        <button id="settingsSave" class="btn-primary">Save settings</button>
+        <button class="btn btn-ghost" id="mgClose">Close</button>
+        <button class="btn btn-ok" id="mgToggle"></button>
       </div>
-    </div>
-  </div>
-
-  <!-- ===== Disconnection Modal ===== -->
-  <div id="discModal" class="hidden fixed inset-0 z-[500] items-center justify-center p-4" style="background:rgba(11,21,85,0.45)">
-    <div class="bg-white rounded-lg border border-line shadow-2xl w-full max-w-md">
-      <div class="px-6 pt-6 pb-4">
-        <div class="flex items-start gap-3">
-          <div class="w-10 h-10 rounded-full bg-danger-100 flex items-center justify-center flex-shrink-0 text-danger-600">
-            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18.36 6.64a9 9 0 11-12.73 0"/><path d="M12 2v10"/></svg>
-          </div>
-          <div class="flex-1">
-            <h3 class="text-base font-semibold text-ink-900" id="discTitle">Schedule disconnection</h3>
-            <p class="text-sm text-ink-700 mt-1" id="discInfo"></p>
-            <p class="text-xs text-ink-700 mt-2" id="discHelp"></p>
-          </div>
-        </div>
-        
-        <div id="discScheduleFields" class="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label class="block text-xs font-medium text-ink-700 mb-1.5">Date &amp; time</label>
-            <input id="discDate" type="datetime-local" class="field">
-          </div>
-          <div>
-            <label class="block text-xs font-medium text-ink-700 mb-1.5">Assigned lineman / crew</label>
-            <select id="discCrew" class="field" data-personnel="Line Crew"></select>
-          </div>
-        </div>
-        <div class="mt-3" id="discRemarksWrap">
-          <label class="block text-xs font-medium text-ink-700 mb-1.5">Remarks (optional)</label>
-          <input id="discRemarks" type="text" class="field" placeholder="e.g. Final notice given">
-        </div>
-      </div>
-      <div class="px-6 py-4 bg-paper-50 border-t border-line flex justify-end gap-2 rounded-b-lg">
-        <button id="discCancel" class="btn-ghost">Close</button>
-        <button id="discSave" class="btn-danger">Save schedule</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- ===== Toast ===== -->
-  <!-- Account details modal (Accounts tab, View button) -->
-  <div id="accModal" class="hidden fixed inset-0 z-[500] items-center justify-center p-4" style="background:rgba(11,21,85,0.45)">
-    <div class="bg-white rounded-xl shadow-xl w-full max-w-lg p-6 max-h-[90vh] overflow-y-auto">
-      <div class="flex items-start justify-between gap-3 mb-4">
-        <div class="min-w-0">
-          <h3 class="text-base font-semibold text-ink-900 truncate" id="accModalName">—</h3>
-          <p class="num text-xs text-ink-700 mt-1" id="accModalAcct">—</p>
-        </div>
-        <button id="accModalClose" class="btn-ghost flex-shrink-0">Close</button>
-      </div>
-      <div class="text-sm text-ink-800" id="accModalBody"></div>
     </div>
   </div>
 
   <div id="toast" class="hidden fixed bottom-6 right-6 max-w-sm px-4 py-3 rounded-lg text-sm font-semibold shadow-lg z-[600]"></div>
 
-  <script>
-    const SUPABASE_URL = 'https://zrnvivattocqvxlxzsld.supabase.co';
-    const SUPABASE_ANON_KEY = 'sb_publishable_PUfegf_zyb5B_gVas_SLyw_mto9NFGF';
-    const _supabase = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-    window._supabase = _supabase;
+<script>
+  const _supabase = supabase.createClient('https://zrnvivattocqvxlxzsld.supabase.co', 'sb_publishable_PUfegf_zyb5B_gVas_SLyw_mto9NFGF');
+  window._supabase = _supabase;
 
-    // ===== Icon definitions =====
-    const ICONS = {
-      paid: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>',
-      schedule: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>',
-      disconnect: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18.36 6.64a9 9 0 11-12.73 0"/><path d="M12 2v10"/></svg>',
-      cancel: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>'
-    };
+  let statements = [], accountStatus = {}, settings = { days: 30 };
+  let tab = 'all', catFilter = null, selected = null, parsedRows = [], session = null;
 
-    async function checkAuth() {
-      const { data: { session } } = await _supabase.auth.getSession();
-      if (!session) { window.location.href = 'admin_login.html'; return; }
-      loadStatements();
-    }
-    checkAuth();
+  // ---------- helpers ----------
+  const $ = (id) => document.getElementById(id);
+  const esc = (v) => String(v ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+  const peso = (n) => '₱' + Number(n || 0).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const fmtDate = (v) => { if (!v) return '—'; const d = new Date(v); return isNaN(d) ? esc(v) : d.toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' }); };
+  const fmtMonth = (ym) => { const m = String(ym || '').match(/^(\d{4})-(\d{2})/); return m ? new Date(+m[1], +m[2] - 1, 1).toLocaleDateString('en-PH', { month: 'short', year: 'numeric' }) : esc(ym || '—'); };
+  function toast(msg, ok = true) {
+    const t = $('toast');
+    t.className = 'toast-in fixed bottom-6 right-6 max-w-sm px-4 py-3 rounded-lg text-sm font-semibold shadow-lg z-[600] ' + (ok ? 'bg-[#C8EBC2] text-[#1E5A2A]' : 'bg-[#F5D0CC] text-[#8C2A22]');
+    t.textContent = msg; clearTimeout(t._t); t._t = setTimeout(() => t.classList.add('hidden'), 5000);
+  }
 
-    // ------------------------------------------------------------------
-    // HELPERS
-    // ------------------------------------------------------------------
-    function escapeHtml(str) {
-      if (str === null || str === undefined) return '';
-      return String(str).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
-    }
-    const peso = (n) => '₱' + Number(n || 0).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  // ---------- status logic ----------
+  const isPaid = (s) => String(s.status || '').toLowerCase() === 'paid';
+  const isDisconnected = (acct) => (accountStatus[acct] || {}).status === 'Disconnected';
+  function daysOverdue(s) {
+    if (isPaid(s) || !s.due_date) return 0;
+    const d = new Date(s.due_date), t = new Date(); t.setHours(0, 0, 0, 0);
+    return isNaN(d) ? 0 : Math.max(0, Math.floor((t - d) / 864e5));
+  }
+  function category(s) {
+    if (isPaid(s)) return 'settled';
+    if (isDisconnected(s.acct_no)) return 'disconnected';
+    const d = daysOverdue(s);
+    if (d >= settings.days) return 'cut';
+    return d > 0 ? 'overdue' : 'current';
+  }
+  const PILLS = {
+    current: ['pill-current', 'Current (Unpaid)'], overdue: ['pill-overdue', 'Overdue / Past Due'],
+    cut: ['pill-cut', 'For Disconnection'], disconnected: ['pill-disc', 'Disconnected'], settled: ['pill-settled', 'Settled / Cleared'],
+  };
+  const pill = (c) => `<span class="pill ${PILLS[c][0]}">${PILLS[c][1]}</span>`;
 
-    function fmtDate(v) {
-      if (!v) return '—';
-      const d = new Date(v);
-      return isNaN(d) ? escapeHtml(v) : d.toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' });
-    }
+  // ---------- load ----------
+  async function init() {
+    const { data } = await _supabase.auth.getSession();
+    session = data.session;
+    if (!session) { window.location.href = 'admin_login.html'; return; }
+    await load();
+  }
+  async function load() {
+    const [set, acc, st] = await Promise.all([
+      _supabase.from('system_settings').select('key, value'),
+      _supabase.from('account_status').select('*'),
+      _supabase.from('billing_statements').select('*').order('due_date', { ascending: false }),
+    ]);
+    (set.data || []).forEach(r => { if (r.key === 'disconnection_after_days') settings.days = Number(r.value) || 30; });
+    accountStatus = {}; (acc.data || []).forEach(r => { accountStatus[r.acct_no] = r; });
+    if (st.error) { $('rows').innerHTML = `<tr><td colspan="7" class="px-5 py-12 text-center text-[#8C2A22]">Error: ${esc(st.error.message)}</td></tr>`; return; }
+    statements = st.data || [];
+    render();
+  }
 
-    function fmtMonth(ym) {
-      const m = String(ym || '').match(/^(\d{4})-(\d{2})/);
-      if (!m) return escapeHtml(ym || '—');
-      return new Date(Number(m[1]), Number(m[2]) - 1, 1).toLocaleDateString('en-PH', { month: 'long', year: 'numeric' });
-    }
+  // ---------- render ----------
+  function render() {
+    const count = (c) => statements.filter(s => category(s) === c).length;
+    $('kPub').textContent = statements.length;
+    $('kCur').textContent = count('current');
+    $('kOver').textContent = count('overdue');
+    $('kCut').textContent = count('cut');
+    document.querySelectorAll('.tab').forEach(b => { const on = b.dataset.tab === tab && !catFilter; b.classList.toggle('active', on); b.setAttribute('aria-selected', on); });
 
-    function fmtDateTime(v) {
-      if (!v) return '—';
-      const d = new Date(v);
-      return isNaN(d) ? '—' : d.toLocaleString('en-PH', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
-    }
-    function nowLocalInput() {
-      const d = new Date(); d.setSeconds(0, 0);
-      return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-    }
+    const q = $('search').value.trim().toLowerCase();
+    let rows = statements.filter(s => {
+      const c = category(s);
+      if (catFilter) { if (c !== catFilter) return false; }
+      else if (tab === 'overdue' && !['overdue', 'cut'].includes(c)) return false;
+      else if (tab === 'disconnected' && c !== 'disconnected') return false;
+      else if (tab === 'settled' && c !== 'settled') return false;
+      return !q || `${s.acct_no || ''} ${s.acct_name || ''}`.toLowerCase().includes(q);
+    });
+    $('caption').textContent = `${rows.length} statement${rows.length === 1 ? '' : 's'}${catFilter ? ' · filtered from summary card (click a tab to clear)' : ''}`;
 
-    function toast(msg, ok = true) {
-      const t = document.getElementById('toast');
-      t.className = 'toast-in fixed bottom-6 right-6 max-w-sm px-4 py-3 rounded-lg text-sm font-semibold shadow-lg z-[600] ' +
-        (ok ? 'bg-ok-100 text-ok-600 border border-ok-600/30' : 'bg-danger-100 text-danger-600 border border-danger-600/30');
-      t.textContent = msg;
-      t.classList.remove('hidden');
-      clearTimeout(t._timer);
-      t._timer = setTimeout(() => t.classList.add('hidden'), 5000);
-    }
+    $('rows').innerHTML = rows.length ? rows.map(s => {
+      const c = category(s);
+      return `<tr>
+        <td class="px-4 py-3"><div class="font-semibold">${esc(s.acct_name || '—')}</div><div class="num text-xs text-ink-700 mt-0.5">${esc(s.acct_no)}</div></td>
+        <td class="px-4 py-3 whitespace-nowrap">${fmtMonth(s.billing_year_month)}</td>
+        <td class="px-4 py-3 whitespace-nowrap">${s.kwh_used ?? '—'} kWh</td>
+        <td class="px-4 py-3 num whitespace-nowrap">${peso(s.total_billed)}</td>
+        <td class="px-4 py-3 num whitespace-nowrap">${esc(String(s.due_date || '—').slice(0, 10))}</td>
+        <td class="px-4 py-3">${pill(c)}</td>
+        <td class="px-4 py-3"><button class="btn-sm" data-manage="${esc(s.id)}">Manage</button></td>
+      </tr>`;
+    }).join('') : `<tr><td colspan="7" class="px-5 py-14 text-center text-ink-700">${statements.length ? 'No statements match.' : 'No statements yet. Use Upload Billing CSV to publish the first batch.'}</td></tr>`;
+  }
 
-    // ------------------------------------------------------------------
-    // PAGE TABS (Statements / Upload CSV)
-    // ------------------------------------------------------------------
-    // ------------------------------------------------------------------
-    // ACCOUNTS TAB: energized accounts and statement coverage
-    // Energized accounts come from service_applications (status Energized,
-    // with account_number). Statements are matched by account number.
-    // ------------------------------------------------------------------
-    let energizedAccounts = [];
-    let accStatements = [];
+  document.getElementById('tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) { tab = b.dataset.tab; catFilter = null; render(); } });
+  document.querySelectorAll('.kpi').forEach(k => k.addEventListener('click', () => { tab = k.dataset.tab; catFilter = k.dataset.cat || null; render(); }));
+  $('search').addEventListener('input', render);
 
-    async function loadAccountsTab() {
-      const body = document.getElementById('accBody');
-      body.innerHTML = `<tr><td colspan="6" class="px-5 py-10 text-center text-ink-700">Loading…</td></tr>`;
+  // ---------- manage (view + settle flag; no payment details are recorded) ----------
+  $('rows').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-manage]'); if (!b) return;
+    selected = statements.find(s => String(s.id) === b.dataset.manage); if (!selected) return;
+    const s = selected, paid = isPaid(s);
+    $('mgName').textContent = s.acct_name || '—';
+    $('mgAcct').textContent = `Account ${s.acct_no || ''}`;
+    const row = (k, v) => `<div class="flex justify-between gap-4 py-2"><dt class="text-ink-700">${k}</dt><dd class="font-medium text-right">${v}</dd></div>`;
+    $('mgBody').innerHTML = row('Address', esc(s.address || '—')) + row('Billing period', fmtMonth(s.billing_year_month)) + row('Consumption', `${s.kwh_used ?? '—'} kWh`)
+      + row('Amount due', `<span class="num">${peso(s.total_billed)}</span>`) + row('Due date', fmtDate(s.due_date)) + row('Status', pill(category(s)));
+    $('mgHelp').textContent = paid ? 'Use this only if the statement was marked settled by mistake.' : 'Payment is made at the office or a payment center. Mark as settled so the member sees it as cleared in the app.';
+    $('mgToggle').textContent = paid ? 'Mark as unpaid' : 'Mark as settled';
+    $('mgToggle').className = 'btn ' + (paid ? 'btn-ghost' : 'btn-ok');
+    $('mgModal').classList.remove('hidden');
+  });
+  const closeMg = () => { $('mgModal').classList.add('hidden'); selected = null; };
+  $('mgClose').addEventListener('click', closeMg);
+  $('mgModal').addEventListener('click', (e) => { if (e.target.id === 'mgModal') closeMg(); });
+  $('mgToggle').addEventListener('click', async () => {
+    if (!selected) return;
+    const paid = isPaid(selected);
+    const fields = paid ? { status: 'Unpaid', paid_at: null } : { status: 'Paid', paid_at: new Date().toISOString() };
+    const btn = $('mgToggle'); btn.disabled = true;
+    const { error } = await _supabase.from('billing_statements').update(fields).eq('id', selected.id);
+    btn.disabled = false;
+    if (error) { toast('Error: ' + error.message, false); return; }
+    closeMg(); toast(paid ? 'Statement set back to unpaid.' : 'Statement marked as settled.'); load();
+  });
 
-      const [apps, stmts] = await Promise.all([
-        _supabase.from('service_applications')
-          .select('account_number, consumer_name, address, status, installed_at')
-          .eq('status', 'Energized')
-          .not('account_number', 'is', null)
-          .order('account_number', { ascending: true }),
-        _supabase.from('billing_statements')
-          .select('acct_no, acct_name, address, billing_year_month, total_billed, due_date, status'),
-      ]);
+  // ---------- upload ----------
+  const REQUIRED = ['acct_no', 'acct_name', 'due_date', 'kwh_used', 'total_billed'];
+  const num = (v) => { if (v === undefined || v === null || String(v).trim() === '') return null; const n = Number(String(v).replace(/,/g, '')); return isNaN(n) ? null : n; };
+  const txt = (v) => (v === undefined || v === null || String(v).trim() === '') ? null : String(v).trim();
 
-      if (apps.error || stmts.error) {
-        const err = (apps.error || stmts.error).message;
-        body.innerHTML = `<tr><td colspan="6" class="px-5 py-10 text-center text-danger-600">Error: ${escapeHtml(err)}</td></tr>`;
-        return;
-      }
-      accStatements = stmts.data || [];
+  function upError(msg) { const b = $('upError'); b.textContent = msg; b.classList.toggle('hidden', !msg); }
+  function resetUpload() {
+    parsedRows = []; $('upFile').value = ''; $('upPreview').classList.add('hidden'); $('upConfirm').disabled = true; upError('');
+  }
+  $('openUpload').addEventListener('click', () => { resetUpload(); $('upMonth').value = ''; $('upName').value = ''; $('upModal').classList.remove('hidden'); });
+  const closeUp = () => $('upModal').classList.add('hidden');
+  $('upCancel').addEventListener('click', closeUp);
+  $('upModal').addEventListener('click', (e) => { if (e.target.id === 'upModal') closeUp(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeUp(); closeMg(); } });
 
-      // Members from the applications, plus accounts that only exist in billing
-      // (statements are only made for energized accounts, so these are energized too)
-      const known = new Set((apps.data || []).map(a => a.account_number));
-      const billingOnly = [...new Map(
-        accStatements
-          .filter(s => s.acct_no && !known.has(s.acct_no))
-          .map(s => [s.acct_no, {
-            account_number: s.acct_no,
-            consumer_name: s.acct_name,
-            address: s.address,
-            status: 'Energized',
-            billingOnly: true,
-          }])
-      ).values()];
-      energizedAccounts = [...(apps.data || []), ...billingOnly]
-        .sort((a, b) => String(a.account_number).localeCompare(String(b.account_number)));
-      fillMonthSelect();
-      renderAccounts();
-    }
+  $('upFile').addEventListener('change', (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    upError('');
+    if (!f.name.toLowerCase().endsWith('.csv')) { upError('Please choose a .csv file.'); return; }
+    Papa.parse(f, {
+      header: true, skipEmptyLines: true, transformHeader: h => h.trim(),
+      complete: (r) => {
+        parsedRows = r.data;
+        const missing = REQUIRED.filter(c => !(r.meta.fields || []).includes(c));
+        $('upWarn').textContent = missing.length ? `Missing columns: ${missing.join(', ')}` : '';
+        $('upWarn').classList.toggle('hidden', !missing.length);
+        $('upCount').textContent = parsedRows.length;
+        $('upSample').innerHTML = parsedRows.slice(0, 5).map(x => `<tr><td class="p-2">${esc(x.acct_no)}</td><td class="p-2">${esc(x.acct_name)}</td><td class="p-2 text-right">${esc(x.kwh_used)} kWh</td><td class="p-2 text-right">${esc(x.total_billed)}</td><td class="p-2">${esc(x.due_date)}</td></tr>`).join('')
+          + (parsedRows.length > 5 ? `<tr><td colspan="5" class="p-2 text-center text-ink-700">… and ${parsedRows.length - 5} more</td></tr>` : '');
+        $('upPreview').classList.remove('hidden');
+        $('upConfirm').disabled = !parsedRows.length || missing.length > 0;
+      },
+      error: (err) => upError('Could not read the file: ' + err.message),
+    });
+  });
 
-    // First billing month shown: August 2026 (test period). Dropdown runs up to the current month.
-    const BILLING_START = '2026-08';
+  $('upConfirm').addEventListener('click', async () => {
+    const month = $('upMonth').value.trim();
+    if (!month) { upError('Choose the billing month.'); return; }
+    const btn = $('upConfirm'); btn.disabled = true; btn.textContent = 'Publishing…'; upError('');
+    try {
+      const bad = parsedRows.filter(r => !txt(r.acct_no) || num(r.total_billed) === null || !txt(r.due_date));
+      if (bad.length) throw new Error(`${bad.length} row(s) are missing acct_no, total_billed, or due_date. Fix the CSV and try again.`);
 
-    // Months from start to end (YYYY-MM), newest first
-    function monthsBetween(start, end) {
-      const out = [];
-      let [y, m] = start.split('-').map(Number);
-      const [ey, em] = end.split('-').map(Number);
-      while (y < ey || (y === ey && m <= em)) {
-        out.push(`${y}-${String(m).padStart(2, '0')}`);
-        m++;
-        if (m > 12) { m = 1; y++; }
-      }
-      return out.reverse();
-    }
+      const mine = (r) => (txt(r.billing_year_month) || month).slice(0, 7);
+      const existing = new Set(statements.map(s => `${s.acct_no}|${String(s.billing_year_month).slice(0, 7)}`));
+      const dupes = parsedRows.filter(r => existing.has(`${txt(r.acct_no)}|${mine(r)}`));
+      if (dupes.length) throw new Error(`${dupes.length} statement(s) already exist for that account and month (e.g. ${txt(dupes[0].acct_no)}). Remove them from the CSV to avoid duplicates.`);
 
-    // Dropdown: BILLING_START up to the current month (Manila time), newest first
-    function fillMonthSelect() {
-      const sel = document.getElementById('acctMonth');
-      const prev = sel.value;
-      const nowMonth = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 7);
-      const months = monthsBetween(BILLING_START, nowMonth >= BILLING_START ? nowMonth : BILLING_START);
-      // Default is the latest billing month that has statements, otherwise the newest month in the list
-      const withStmts = new Set(accStatements.map(s => String(s.billing_year_month || '').slice(0, 7)));
-      const latestWithStmt = months.find(m => withStmts.has(m));
-      sel.innerHTML = months.map(m => `<option value="${escapeHtml(m)}">${escapeHtml(fmtMonth(m))}</option>`).join('');
-      sel.value = prev && months.includes(prev) ? prev : (latestWithStmt || months[0]);
-    }
+      const { data: batch, error: bErr } = await _supabase.from('reading_batches').insert({
+        batch_name: $('upName').value.trim() || `Billing ${month}`, billing_month: month,
+        uploaded_by: (session && session.user && session.user.email) || null, total_records: parsedRows.length,
+      }).select().single();
+      if (bErr) throw bErr;
 
-    function renderAccounts() {
-      const month = document.getElementById('acctMonth').value;
-      const filter = document.getElementById('accFilter').value;
-      const q = document.getElementById('accSearch').value.trim().toLowerCase();
-
-      // Statements of the selected month, one per account
-      const monthStmts = accStatements.filter(s => String(s.billing_year_month || '').slice(0, 7) === month);
-      const byAcct = {};
-      monthStmts.forEach(s => { byAcct[s.acct_no] = s; });
-
-      // State of the selected month's bill: paid, due, overdue, unpaid, or nobill (no bill yet for that month)
-      const accState = (s) => {
-        if (!s) return 'nobill';
-        if (isPaid(s)) return 'paid';
-        if (isOverdue(s)) return 'overdue';
-        if (dueSoon(s)) return 'due';
-        return 'unpaid';
-      };
-
-      const rows = energizedAccounts.map(a => {
-        const stmt = byAcct[a.account_number] || null;
-        return { ...a, stmt, state: accState(stmt) };
-      });
-      const countOf = (st) => rows.filter(r => r.state === st).length;
-
-      document.getElementById('accEnergized').textContent = rows.length;
-      document.getElementById('accUnpaid').textContent = countOf('unpaid');
-      document.getElementById('accDue').textContent = countOf('due');
-      document.getElementById('accOverdue').textContent = countOf('overdue');
-      document.getElementById('accCaption').textContent =
-        `${fmtMonth(month)} · ${rows.length} energized account${rows.length === 1 ? '' : 's'} · ${countOf('nobill')} with no bill yet`;
-
-      const body = document.getElementById('accBody');
-      shownAccounts = [];
-      if (!rows.length) {
-        body.innerHTML = `<tr><td colspan="6" class="px-5 py-10 text-center text-ink-700">No energized accounts yet. Energize an applicant in Applications first.</td></tr>`;
-        return;
-      }
-
-      const shown = rows.filter(r => {
-        if (filter !== 'all' && r.state !== filter) return false;
-        if (q && !`${r.account_number || ''} ${r.consumer_name || ''}`.toLowerCase().includes(q)) return false;
-        return true;
-      });
-      shownAccounts = shown;
-      if (!shown.length) {
-        body.innerHTML = `<tr><td colspan="6" class="px-5 py-10 text-center text-ink-700">No accounts match this filter.</td></tr>`;
-        return;
-      }
-
-      // Badge for the account's bill: Paid, Due soon, Overdue (subject for disconnection), Unpaid
-      const accBadge = (s) => {
-        if (!s) return `<span class="text-xs text-ink-700">No bill yet</span>`;
-        if (isPaid(s)) return statusBadge(s);
-        if (isOverdue(s)) return `${statusBadge(s)}<div class="text-[11px] text-danger-600 mt-1">Subject for disconnection</div>`;
-        if (dueSoon(s)) return `<span class="inline-block text-xs font-medium px-2 py-0.5 rounded border bg-gold-100 text-gold-700 border-gold-500/40">Due soon</span>`;
-        return statusBadge(s);
-      };
-
-      body.innerHTML = shown.map(r => `
-          <tr class="hover:bg-paper-50">
-            <td class="px-5 py-3 num">${escapeHtml(r.account_number)}</td>
-            <td class="px-4 py-3">${escapeHtml(r.consumer_name || '—')}</td>
-            <td class="px-4 py-3 text-ink-700">${escapeHtml(r.address || '—')}</td>
-            <td class="px-4 py-3 whitespace-nowrap">${r.billingOnly ? '<span class="text-xs text-ink-700">Not in Applications</span>' : fmtDate(r.installed_at)}</td>
-            <td class="px-4 py-3">${accBadge(r.stmt)}</td>
-            <td class="px-5 py-3 text-right"><button class="btn-ghost" data-acc-view="${escapeHtml(r.account_number)}">View</button></td>
-          </tr>`).join('');
-    }
-
-    // Download the listed accounts in the same columns as the Upload CSV tab, ready for the bill details
-    let shownAccounts = [];
-    function downloadAccounts() {
-      if (!shownAccounts.length) { toast('There are no accounts to download.', false); return; }
-      const month = document.getElementById('acctMonth').value;
-      const data = shownAccounts.map(a => REQUIRED_COLUMNS.map(col => {
-        const v = String(({ acct_no: a.account_number, acct_name: a.consumer_name, address: a.address, billing_year_month: month })[col] || '');
-        return /^[=+\-@]/.test(v) ? "'" + v : v;   // keep spreadsheet apps from reading text as a formula
+      const payload = parsedRows.map(r => ({
+        batch_id: batch.id, acct_no: txt(r.acct_no), acct_name: txt(r.acct_name), address: txt(r.address),
+        meter_brand: txt(r.meter_brand), meter_serial: txt(r.meter_serial), meter_type: txt(r.meter_type),
+        billing_year_month: txt(r.billing_year_month) || month, period_from: txt(r.period_from), period_to: txt(r.period_to),
+        due_date: txt(r.due_date), present_reading: num(r.present_reading), previous_reading: num(r.previous_reading),
+        kwh_used: num(r.kwh_used), total_billed: num(r.total_billed), status: 'Unpaid',
       }));
-      const csv = Papa.unparse({ fields: REQUIRED_COLUMNS, data });
-      const link = document.createElement('a');
-      link.href = URL.createObjectURL(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' }));
-      link.download = `energized_accounts_${month}.csv`;
-      link.click();
-      URL.revokeObjectURL(link.href);
+      const { error: iErr } = await _supabase.from('billing_statements').insert(payload);
+      if (iErr) throw iErr;
+
+      closeUp(); toast(`Published ${payload.length} statement${payload.length === 1 ? '' : 's'}. Members can now view them in the app.`); load();
+    } catch (err) {
+      upError(err.message || 'Upload failed.');
+    } finally {
+      btn.textContent = 'Publish statements'; btn.disabled = !parsedRows.length;
     }
-    document.getElementById('accDownload').addEventListener('click', downloadAccounts);
-
-    document.getElementById('acctMonth').addEventListener('change', renderAccounts);
-    document.getElementById('accFilter').addEventListener('change', renderAccounts);
-    document.getElementById('accSearch').addEventListener('input', renderAccounts);
-
-    // ------------------------------------------------------------------
-    // ACCOUNT DETAILS (View button): shown in a modal, not in the list
-    // ------------------------------------------------------------------
-    function openAccDetail(acct) {
-      const a = energizedAccounts.find(x => x.account_number === acct);
-      if (!a) return;
-      const month = document.getElementById('acctMonth').value;
-      const cur = accStatements.find(s => s.acct_no === acct && String(s.billing_year_month || '').slice(0, 7) === month);
-      const history = accStatements
-        .filter(s => s.acct_no === acct)
-        .sort((x, y) => String(y.billing_year_month).localeCompare(String(x.billing_year_month)));
-
-      document.getElementById('accModalName').textContent = a.consumer_name || '—';
-      document.getElementById('accModalAcct').textContent = `Account ${a.account_number}`;
-
-      const current = cur
-        ? `<div class="flex items-center justify-between py-2 border-b border-line"><span>Amount</span><span class="num font-semibold">${peso(cur.total_billed)}</span></div>
-           <div class="flex items-center justify-between py-2 border-b border-line"><span>Due date</span><span>${fmtDate(cur.due_date)}</span></div>
-           <div class="flex items-center justify-between py-2"><span>Status</span>${statusBadge(cur)}</div>`
-        : `<p class="py-2 text-gold-700 font-medium">No statement for ${escapeHtml(fmtMonth(month))} yet.</p>`;
-
-      const rows = history.map(s => `
-        <tr class="border-t border-line">
-          <td class="py-2 pr-3">${escapeHtml(fmtMonth(String(s.billing_year_month).slice(0, 7)))}</td>
-          <td class="py-2 pr-3 text-right num">${peso(s.total_billed)}</td>
-          <td class="py-2 pr-3 text-xs">${fmtDate(s.due_date)}</td>
-          <td class="py-2">${statusBadge(s)}</td>
-        </tr>`).join('');
-
-      document.getElementById('accModalBody').innerHTML = `
-        <p class="text-xs font-semibold uppercase text-ink-700 mb-1">Address</p>
-        <p class="mb-4">${escapeHtml(a.address || '—')}</p>
-        <p class="text-xs font-semibold uppercase text-ink-700 mb-1">${escapeHtml(fmtMonth(month))}</p>
-        <div class="mb-4">${current}</div>
-        <p class="text-xs font-semibold uppercase text-ink-700 mb-2">Statement history</p>
-        ${history.length
-          ? `<table class="w-full text-sm"><tbody>${rows}</tbody></table>`
-          : `<p class="text-ink-700">No statements yet.</p>`}`;
-
-      document.getElementById('accModal').style.display = 'flex';
-    }
-
-    document.getElementById('accBody').addEventListener('click', (e) => {
-      const btn = e.target.closest('[data-acc-view]');
-      if (btn) openAccDetail(btn.dataset.accView);
-    });
-    const closeAcc = () => { document.getElementById('accModal').style.display = 'none'; };
-    document.getElementById('accModalClose').addEventListener('click', closeAcc);
-    document.getElementById('accModal').addEventListener('click', (e) => { if (e.target.id === 'accModal') closeAcc(); });
-
-    function showTab(name) {
-      document.querySelectorAll('.page-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
-      document.getElementById('tabStatements').classList.toggle('hidden', name !== 'statements');
-      document.getElementById('tabStatements').classList.toggle('flex', name === 'statements');
-      document.getElementById('tabUpload').classList.toggle('hidden', name !== 'upload');
-      document.getElementById('tabAccounts').classList.toggle('hidden', name !== 'accounts');
-      document.getElementById('tabAccounts').classList.toggle('flex', name === 'accounts');
-      if (name === 'accounts') loadAccountsTab();
-      
-      const url = new URL(window.location.href);
-      if (name === 'upload') url.searchParams.set('tab', 'upload'); else url.searchParams.delete('tab');
-      history.replaceState(null, '', url);
-    }
-    document.querySelectorAll('.page-tab').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
-
-    // ------------------------------------------------------------------
-    // STATEMENTS
-    // ------------------------------------------------------------------
-    let statements = [];
-    let settings = { days: 30, fee: 150 };
-    let accountStatus = {};
-
-    const isPaid = (s) => String(s.status || '').toLowerCase() === 'paid';
-    function isOverdue(s) {
-      if (isPaid(s) || !s.due_date) return false;
-      const d = new Date(s.due_date);
-      const today = new Date(); today.setHours(0, 0, 0, 0);
-      return !isNaN(d) && d < today;
-    }
-
-    function daysOverdue(s) {
-      if (isPaid(s) || !s.due_date) return 0;
-      const d = new Date(s.due_date);
-      const today = new Date(); today.setHours(0, 0, 0, 0);
-      return isNaN(d) ? 0 : Math.max(0, Math.floor((today - d) / 864e5));
-    }
-    const acctRow = (acct) => accountStatus[acct] || {};
-    const isDisconnected = (acct) => acctRow(acct).status === 'Disconnected';
-    const isDiscScheduled = (acct) => acctRow(acct).status === 'Disconnection Scheduled';
-    const isForDisconnection = (s) => daysOverdue(s) >= settings.days && !isDisconnected(s.acct_no);
-
-    (function initFromUrl() {
-      const params = new URLSearchParams(window.location.search);
-      const f = params.get('filter');
-      const select = document.getElementById('statusFilter');
-      select.value = ['unpaid', 'overdue', 'disconnection', 'disconnected', 'paid', 'all'].includes(f) ? f : 'all';
-      showTab(params.get('tab') === 'upload' ? 'upload' : 'statements');
-    })();
-
-    async function loadSettings() {
-      const { data } = await _supabase.from('system_settings').select('key, value');
-      (data || []).forEach(r => {
-        if (r.key === 'disconnection_after_days') settings.days = Number(r.value) || 30;
-        if (r.key === 'reconnection_fee') settings.fee = Number(r.value) || 0;
-      });
-    }
-
-    async function loadAccountStatus() {
-      const { data } = await _supabase.from('account_status').select('*');
-      accountStatus = {};
-      (data || []).forEach(r => { accountStatus[r.acct_no] = r; });
-    }
-
-    async function loadStatements() {
-      await Promise.all([loadSettings(), loadAccountStatus()]);
-      const { data, error } = await _supabase
-        .from('billing_statements')
-        .select('*')
-        .order('due_date', { ascending: true });
-
-      const body = document.getElementById('statementBody');
-      if (error) {
-        body.innerHTML = `<tr><td colspan="7" class="px-5 py-10 text-center text-danger-600">Error: ${escapeHtml(error.message)}</td></tr>`;
-        return;
-      }
-      statements = data || [];
-      renderSummary();
-      renderStatements();
-    }
-
-    // ------------------------------------------------------------------
-    // ALERT BELL: overdue and due-soon statements that still need payment
-    // ------------------------------------------------------------------
-    function dueSoon(s) {
-      if (isPaid(s) || !s.due_date) return false;
-      const d = new Date(s.due_date);
-      const today = new Date(); today.setHours(0, 0, 0, 0);
-      const diff = Math.floor((d - today) / 864e5);
-      return !isNaN(d) && diff >= 0 && diff <= 3;
-    }
-
-    function renderAlerts() {
-      const items = [
-        // Only billing months from August 2026 on (older statements are ignored)
-        ...statements.filter(s => String(s.billing_year_month || '').slice(0, 7) >= '2026-08' && isOverdue(s)).map(s => ({ s, kind: 'overdue' })),
-        ...statements.filter(s => String(s.billing_year_month || '').slice(0, 7) >= '2026-08' && dueSoon(s)).map(s => ({ s, kind: 'soon' })),
-      ];
-
-      const count = document.getElementById('alertCount');
-      count.textContent = items.length > 99 ? '99+' : String(items.length);
-      count.style.display = items.length ? 'inline-flex' : 'none';
-
-      document.getElementById('alertList').innerHTML = items.length
-        ? items.map(({ s, kind }) => `
-            <button class="w-full text-left px-4 py-3 border-b border-line hover:bg-paper-50" data-alert-filter="${kind === 'overdue' ? 'overdue' : 'unpaid'}">
-              <div class="flex items-center justify-between gap-2">
-                <span class="font-semibold text-sm text-ink-900 truncate">${escapeHtml(s.acct_name || s.acct_no)}</span>
-                <span class="text-xs font-semibold whitespace-nowrap ${kind === 'overdue' ? 'text-danger-600' : 'text-gold-700'}">${kind === 'overdue' ? `Overdue · ${daysOverdue(s)}d` : 'Due soon'}</span>
-              </div>
-              <div class="text-xs text-ink-700 mt-0.5 num">${escapeHtml(s.acct_no)} · due ${fmtDate(s.due_date)} · ${peso(s.total_billed)}</div>
-            </button>`).join('')
-        : `<p class="px-4 py-6 text-sm text-ink-700 text-center">Walang statement na kailangang bantayan.</p>`;
-    }
-
-    document.getElementById('alertBtn').addEventListener('click', (e) => {
-      e.stopPropagation();
-      const p = document.getElementById('alertPanel');
-      p.style.display = p.style.display === 'block' ? 'none' : 'block';
-    });
-    document.addEventListener('click', (e) => {
-      if (!e.target.closest('#alertWrap')) document.getElementById('alertPanel').style.display = 'none';
-    });
-    document.getElementById('alertList').addEventListener('click', (e) => {
-      const btn = e.target.closest('[data-alert-filter]');
-      if (!btn) return;
-      document.getElementById('alertPanel').style.display = 'none';
-      showTab('statements');
-      setFilter(btn.dataset.alertFilter);
-    });
-
-    function renderSummary() {
-      renderAlerts();
-      const unpaid = statements.filter(s => !isPaid(s));
-      const overdue = statements.filter(isOverdue);
-      const paid = statements.filter(isPaid);
-      const total = (list) => list.reduce((sum, s) => sum + Number(s.total_billed || 0), 0);
-
-      document.getElementById('sumUnpaid').textContent = unpaid.length;
-      document.getElementById('sumUnpaidTotal').textContent = unpaid.length ? peso(total(unpaid)) : '';
-      document.getElementById('sumOverdue').textContent = overdue.length;
-      document.getElementById('sumOverdueTotal').textContent = overdue.length ? peso(total(overdue)) : '';
-      
-      const discAccounts = new Set(statements.filter(isForDisconnection).map(s => s.acct_no));
-      document.getElementById('sumDisc').textContent = discAccounts.size;
-      document.getElementById('sumDiscNote').textContent = `account${discAccounts.size === 1 ? '' : 's'} · ${settings.days}+ days`;
-      
-      document.getElementById('sumPaid').textContent = paid.length;
-      document.getElementById('sumPaidTotal').textContent = paid.length ? peso(total(paid)) : '';
-
-      const current = document.getElementById('statusFilter').value;
-      document.querySelectorAll('.kpi-card').forEach(b => {
-        if (b.dataset.filter) b.setAttribute('aria-pressed', b.dataset.filter === current ? 'true' : 'false');
-      });
-    }
-
-    function statusBadge(s) {
-      if (isPaid(s)) return `<span class="inline-block text-xs font-medium px-2 py-0.5 rounded border bg-ok-100 text-ok-600 border-ok-600/30">Paid</span>`;
-      if (isOverdue(s)) return `<span class="inline-block text-xs font-medium px-2 py-0.5 rounded border bg-danger-100 text-danger-600 border-danger-600/30 whitespace-nowrap">Overdue · ${daysOverdue(s)}d</span>`;
-      return `<span class="inline-block text-xs font-medium px-2 py-0.5 rounded border bg-gold-100 text-gold-700 border-gold-500/40">Unpaid</span>`;
-    }
-
-    function renderStatements() {
-      const filter = document.getElementById('statusFilter').value;
-      const q = document.getElementById('searchInput').value.trim().toLowerCase();
-
-      let rows = statements.filter(s => {
-        if (filter === 'unpaid' && isPaid(s)) return false;
-        if (filter === 'overdue' && !isOverdue(s)) return false;
-        if (filter === 'paid' && !isPaid(s)) return false;
-        if (filter === 'disconnection' && !isForDisconnection(s)) return false;
-        if (filter === 'disconnected' && !isDisconnected(s.acct_no)) return false;
-        if (q && !`${s.acct_no || ''} ${s.acct_name || ''}`.toLowerCase().includes(q)) return false;
-        return true;
-      });
-
-      rows = rows.sort((a, b) => {
-        if (isPaid(a) !== isPaid(b)) return isPaid(a) ? 1 : -1;
-        const da = new Date(a.due_date || 0), db = new Date(b.due_date || 0);
-        return isPaid(a) ? db - da : da - db;
-      });
-
-      const labels = { all: 'All statements', unpaid: 'Unpaid statements', overdue: 'Overdue statements', paid: 'Paid statements',
-        disconnection: `Unpaid ${settings.days}+ days (for disconnection)`, disconnected: 'Statements of disconnected accounts' };
-      document.getElementById('listCaption').textContent =
-        `${labels[filter]} · ${rows.length} record${rows.length === 1 ? '' : 's'}` +
-        (rows.length ? ` · ${peso(rows.reduce((s, r) => s + Number(r.total_billed || 0), 0))}` : '');
-
-      const body = document.getElementById('statementBody');
-      if (!rows.length) {
-        const empty = ['unpaid', 'overdue', 'disconnection'].includes(filter)
-          ? 'No unpaid bills. All members are up to date.'
-          : (statements.length ? 'No statements match your search.' : 'No statements yet. Upload a CSV in the Upload CSV tab.');
-        body.innerHTML = `<tr><td colspan="7" class="px-5 py-16 text-center text-ink-700">${empty}</td></tr>`;
-        return;
-      }
-
-      body.innerHTML = rows.map(s => `
-        <tr>
-          <td class="px-5 py-3">
-            <div class="font-semibold text-ink-900">${escapeHtml(s.acct_name || '—')}${isDisconnected(s.acct_no) ? ' <span class="ml-1 text-[10px] font-semibold uppercase tracking-wide text-white bg-danger-600 px-1.5 py-0.5 rounded">Disconnected</span>' : ''}</div>
-            <div class="text-xs text-ink-700 num mt-0.5">${escapeHtml(s.acct_no || '')}</div>
-            ${isDiscScheduled(s.acct_no) ? `<div class="mt-1.5 inline-block text-[11px] leading-snug font-medium bg-gold-100 text-gold-700 px-2 py-1 rounded">
-              <div class="whitespace-nowrap">Disconnection · ${escapeHtml(fmtDateTime(acctRow(s.acct_no).disconnection_schedule))}</div>
-              ${acctRow(s.acct_no).assigned_crew ? `<div class="whitespace-nowrap">${escapeHtml(acctRow(s.acct_no).assigned_crew)}</div>` : ''}
-            </div>` : ''}
-          </td>
-          <td class="px-4 py-3 text-ink-700 whitespace-nowrap">${fmtMonth(s.billing_year_month)}</td>
-          <td class="px-4 py-3 text-ink-700 num text-right">${s.kwh_used ?? '—'}</td>
-          <td class="px-4 py-3 font-semibold num text-right whitespace-nowrap">${peso(s.total_billed)}</td>
-          <td class="px-4 py-3 text-ink-700 num whitespace-nowrap ${isOverdue(s) ? 'text-danger-600 font-medium' : ''}">${fmtDate(s.due_date)}</td>
-          <td class="px-4 py-3">${statusBadge(s)}</td>
-          <td class="px-5 py-3 text-right">
-            <div class="flex items-center justify-end gap-1">
-              ${isPaid(s)
-                ? `<span class="text-xs text-ink-700 font-medium">${s.or_number ? 'OR ' + escapeHtml(s.or_number) : ''}${s.paid_at ? ' · ' + fmtDate(s.paid_at) : ''}</span>`
-                : `${discButtons(s)}<button class="icon-btn" data-pay="${escapeHtml(s.id)}" title="Mark as paid">${ICONS.paid}</button>`}
-            </div>
-          </td>
-        </tr>`).join('');
-    }
-
-    function discButtons(s) {
-      if (!isForDisconnection(s)) return '';
-      const a = escapeHtml(s.acct_no);
-      if (isDiscScheduled(s.acct_no)) {
-        return `<button class="icon-btn danger" data-disc-mode="done" data-disc="${a}" title="Mark as disconnected">${ICONS.disconnect}</button>`
-             + `<button class="icon-btn" data-disc-mode="cancel" data-disc="${a}" title="Cancel order">${ICONS.cancel}</button>`;
-      }
-      return `<button class="icon-btn danger" data-disc-mode="schedule" data-disc="${a}" title="Schedule disconnection">${ICONS.schedule}</button>`;
-    }
-
-    function setFilter(value) {
-      document.getElementById('statusFilter').value = value;
-      const url = new URL(window.location.href);
-      if (value === 'all') url.searchParams.delete('filter'); else url.searchParams.set('filter', value);
-      history.replaceState(null, '', url);
-      renderSummary();
-      renderStatements();
-    }
-
-    document.getElementById('statusFilter').addEventListener('change', e => setFilter(e.target.value));
-    document.getElementById('searchInput').addEventListener('input', renderStatements);
-    document.querySelectorAll('.kpi-card[data-filter]').forEach(b => b.addEventListener('click', () => {
-      setFilter(document.getElementById('statusFilter').value === b.dataset.filter ? 'all' : b.dataset.filter);
-    }));
-
-    // ------------------------------------------------------------------
-    // MARK AS PAID
-    // ------------------------------------------------------------------
-    let payingId = null;
-
-    document.getElementById('statementBody').addEventListener('click', (e) => {
-      const btn = e.target.closest('[data-pay]');
-      if (!btn) return;
-      const s = statements.find(x => String(x.id) === btn.dataset.pay);
-      if (!s) return;
-      payingId = s.id;
-      document.getElementById('payInfo').textContent =
-        `${s.acct_name || ''} · Acct ${s.acct_no || ''} · ${fmtMonth(s.billing_year_month)} · ${peso(s.total_billed)}`;
-      document.getElementById('payOr').value = '';
-      document.getElementById('payDate').value = new Date().toISOString().slice(0, 10);
-      document.getElementById('payModal').classList.remove('hidden');
-      document.getElementById('payOr').focus();
-    });
-
-    function closePay() {
-      document.getElementById('payModal').classList.add('hidden');
-      payingId = null;
-    }
-    document.getElementById('payCancel').addEventListener('click', closePay);
-    document.getElementById('payModal').addEventListener('click', (e) => { if (e.target.id === 'payModal') closePay(); });
-    document.addEventListener('keydown', (e) => {
-      if (e.key !== 'Escape') return;
-      closePay();
-      document.getElementById('discModal').classList.add('hidden');
-      document.getElementById('settingsModal').classList.add('hidden');
-    });
-
-    document.getElementById('paySave').addEventListener('click', async () => {
-      const or = document.getElementById('payOr').value.trim();
-      const date = document.getElementById('payDate').value;
-      // Same rule as the application page: 7 digits, and one invoice number is used only once
-      if (!or) { toast('Please enter the invoice number.', false); return; }
-      if (!/^[0-9]{7}$/.test(or)) { toast('7 digits only. Follow the format.', false); return; }
-      if (!date) { toast('Please enter the date paid.', false); return; }
-      const today = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
-      if (date > today) { toast('The invoice date cannot be in the future.', false); return; }
-
-      const btn = document.getElementById('paySave');
-      btn.disabled = true;
-      btn.textContent = 'Saving…';
-
-      const [dupStmt, dupApp] = await Promise.all([
-        _supabase.from('billing_statements').select('id').eq('or_number', or).neq('id', payingId).limit(1),
-        _supabase.from('service_applications').select('id').eq('or_number', or).limit(1),
-      ]);
-      if ((dupStmt.data && dupStmt.data.length) || (dupApp.data && dupApp.data.length)) {
-        btn.disabled = false;
-        btn.textContent = 'Mark as paid';
-        toast(`Invoice number ${or} is already recorded.`, false);
-        return;
-      }
-
-      const { error } = await _supabase
-        .from('billing_statements')
-        .update({ status: 'Paid', or_number: or, paid_at: new Date(date + 'T12:00:00').toISOString() })
-        .eq('id', payingId);
-
-      btn.disabled = false;
-      btn.textContent = 'Mark as paid';
-
-      if (error) {
-        const hint = /or_number|paid_at/.test(error.message) ? ' (Run the SQL that adds or_number and paid_at first.)' : '';
-        toast('Error: ' + error.message + hint, false);
-        return;
-      }
-      const paid = statements.find(x => x.id === payingId);
-      const acct = paid && paid.acct_no;
-      let cancelled = false;
-      if (acct && isDiscScheduled(acct) && !statements.some(x => x.acct_no === acct && x.id !== payingId && !isPaid(x))) {
-        const { error: e2 } = await _supabase.from('account_status').update({
-          status: 'Active', disconnection_schedule: null, assigned_crew: null, updated_at: new Date().toISOString(),
-        }).eq('acct_no', acct);
-        cancelled = !e2;
-      }
-      closePay();
-      toast(cancelled
-        ? 'Payment recorded. All bills are paid, so the disconnection order was cancelled.'
-        : 'Payment recorded. The member will see this bill as Paid in the app.');
-      loadStatements();
-    });
-
-    // ------------------------------------------------------------------
-    // MARK AS DISCONNECTED (account level)
-    // ------------------------------------------------------------------
-    let discAcct = null;
-    let discMode = 'schedule';
-
-    const DISC_MODES = {
-      schedule: {
-        title: 'Schedule disconnection',
-        help: 'The member will see the date in the app as a final warning. If they pay before then, cancel the order (it is cancelled automatically when the last bill is marked as paid).',
-        button: 'Save schedule', fields: true,
-      },
-      done: {
-        title: 'Mark as disconnected?',
-        help: 'Do this only after the lineman reports that the service was actually disconnected. The member will see "Disconnected" in the app and can request reconnection after paying.',
-        button: 'Mark as disconnected', fields: false,
-      },
-      cancel: {
-        title: 'Cancel disconnection order?',
-        help: 'Use this if the member paid or made an arrangement. The account stays active.',
-        button: 'Cancel order', fields: false,
-      },
-    };
-
-    document.getElementById('statementBody').addEventListener('click', (e) => {
-      const btn = e.target.closest('[data-disc]');
-      if (!btn) return;
-      discAcct = btn.dataset.disc;
-      discMode = btn.dataset.discMode || 'schedule';
-      const m = DISC_MODES[discMode];
-      const row = acctRow(discAcct);
-      const unpaid = statements.filter(s => s.acct_no === discAcct && !isPaid(s));
-      const name = (unpaid[0] || {}).acct_name || '';
-      const oldest = Math.max(0, ...unpaid.map(daysOverdue));
-
-      document.getElementById('discTitle').textContent = m.title;
-      document.getElementById('discHelp').textContent = m.help;
-      document.getElementById('discInfo').textContent =
-        `${name} · Acct ${discAcct} · ${unpaid.length} unpaid bill${unpaid.length === 1 ? '' : 's'} (${peso(unpaid.reduce((t, s) => t + Number(s.total_billed || 0), 0))}), oldest ${oldest} days overdue.`
-        + (discMode !== 'schedule' && row.disconnection_schedule ? ` Scheduled ${fmtDateTime(row.disconnection_schedule)}${row.assigned_crew ? ' · ' + row.assigned_crew : ''}.` : '');
-      document.getElementById('discScheduleFields').classList.toggle('hidden', !m.fields);
-      document.getElementById('discRemarksWrap').classList.toggle('hidden', discMode === 'cancel');
-      const date = document.getElementById('discDate');
-      date.min = nowLocalInput();
-      date.value = '';
-      const crewSel = document.getElementById('discCrew');
-      crewSel.dataset.current = (discMode === 'schedule' && row.assigned_crew) ? row.assigned_crew : '';
-      fillPersonnel(_supabase, crewSel.parentElement);
-      document.getElementById('discRemarks').value = '';
-      const save = document.getElementById('discSave');
-      save.textContent = m.button;
-      save.className = (discMode === 'cancel' ? 'btn-primary' : 'btn-danger');
-      document.getElementById('discModal').classList.remove('hidden');
-    });
-
-    function closeDisc() { document.getElementById('discModal').classList.add('hidden'); discAcct = null; }
-    document.getElementById('discCancel').addEventListener('click', closeDisc);
-    document.getElementById('discModal').addEventListener('click', (e) => { if (e.target.id === 'discModal') closeDisc(); });
-
-    document.getElementById('discSave').addEventListener('click', async () => {
-      if (!discAcct) return;
-      const now = new Date().toISOString();
-      const remarks = document.getElementById('discRemarks').value.trim() || null;
-      let fields, message;
-
-      if (discMode === 'schedule') {
-        const date = document.getElementById('discDate').value;
-        const crew = document.getElementById('discCrew').value.trim();
-        if (!date) { toast('Please set the date and time of the disconnection.', false); return; }
-        if (new Date(date) < new Date()) { toast('The schedule cannot be in the past.', false); return; }
-        if (!crew) { toast('Please enter the assigned lineman or crew.', false); return; }
-        fields = { status: 'Disconnection Scheduled', disconnection_schedule: new Date(date).toISOString(), assigned_crew: crew, remarks };
-        message = `Disconnection scheduled for account ${discAcct}. The member will see the date in the app.`;
-      } else if (discMode === 'done') {
-        fields = { status: 'Disconnected', disconnected_at: now, remarks: remarks || acctRow(discAcct).remarks || null };
-        message = `Account ${discAcct} marked as disconnected. The member can now request reconnection in the app.`;
-      } else {
-        fields = { status: 'Active', disconnection_schedule: null, assigned_crew: null };
-        message = `Disconnection order for account ${discAcct} was cancelled.`;
-      }
-
-      const btn = document.getElementById('discSave');
-      const label = btn.textContent;
-      btn.disabled = true; btn.textContent = 'Saving…';
-      const { error } = await _supabase.from('account_status').upsert({ acct_no: discAcct, ...fields, updated_at: now });
-      btn.disabled = false; btn.textContent = label;
-      if (error) {
-        const hint = /disconnection_schedule|assigned_crew|check constraint|account_status/.test(error.message)
-          ? ' (Run disconnection_schedule.sql first.)' : '';
-        toast('Error: ' + error.message + hint, false);
-        return;
-      }
-      closeDisc();
-      toast(message);
-      loadStatements();
-    });
-
-    // ------------------------------------------------------------------
-    // BILLING SETTINGS (days before disconnection, reconnection fee)
-    // ------------------------------------------------------------------
-    document.getElementById('openSettings').addEventListener('click', () => {
-      document.getElementById('setDays').value = settings.days;
-      document.getElementById('setFee').value = settings.fee;
-      document.getElementById('settingsModal').classList.remove('hidden');
-    });
-    const closeSettings = () => document.getElementById('settingsModal').classList.add('hidden');
-    document.getElementById('settingsCancel').addEventListener('click', closeSettings);
-    document.getElementById('settingsModal').addEventListener('click', (e) => { if (e.target.id === 'settingsModal') closeSettings(); });
-
-    document.getElementById('settingsSave').addEventListener('click', async () => {
-      const days = parseInt(document.getElementById('setDays').value, 10);
-      const fee = Number(document.getElementById('setFee').value);
-      if (!(days >= 1)) { toast('Days must be 1 or more.', false); return; }
-      if (!(fee >= 0)) { toast('Fee must be 0 or more.', false); return; }
-      const now = new Date().toISOString();
-      const { error } = await _supabase.from('system_settings').upsert([
-        { key: 'disconnection_after_days', value: String(days), updated_at: now },
-        { key: 'reconnection_fee', value: String(fee), updated_at: now },
-      ]);
-      if (error) { toast('Error: ' + error.message, false); return; }
-      closeSettings();
-      toast('Settings saved.');
-      loadStatements();
-    });
-
-    // ------------------------------------------------------------------
-    // UPLOAD CSV
-    // ------------------------------------------------------------------
-    const REQUIRED_COLUMNS = [
-      'acct_no', 'acct_name', 'address', 'meter_brand', 'meter_serial',
-      'meter_type', 'billing_year_month', 'period_from', 'period_to',
-      'due_date', 'present_reading', 'previous_reading', 'kwh_used', 'total_billed'
-    ];
-
-    let parsedRows = [];
-
-    function scrollToTop() {
-      document.getElementById('tabUpload').scrollTo({ top: 0, behavior: 'smooth' });
-    }
-
-    function showError(msg) {
-      const b = document.getElementById('diagBanner');
-      b.textContent = msg;
-      b.classList.remove('hidden');
-      document.getElementById('successBanner').classList.add('hidden');
-      toast(msg, false);
-      scrollToTop();
-    }
-
-    function showSuccess(msg) {
-      const b = document.getElementById('successBanner');
-      b.textContent = msg;
-      b.classList.remove('hidden');
-      document.getElementById('diagBanner').classList.add('hidden');
-      toast(msg, true);
-      scrollToTop();
-    }
-
-    const dropZone = document.getElementById('dropZone');
-    const fileInput = document.getElementById('fileInput');
-
-    dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('drag-over'); });
-    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
-    dropZone.addEventListener('drop', (e) => {
-      e.preventDefault();
-      dropZone.classList.remove('drag-over');
-      if (e.dataTransfer.files.length > 0) handleFile(e.dataTransfer.files[0]);
-    });
-    fileInput.addEventListener('change', (e) => {
-      if (e.target.files.length > 0) handleFile(e.target.files[0]);
-    });
-
-    function handleFile(file) {
-      if (!file.name.toLowerCase().endsWith('.csv')) {
-        showError('Please upload a .csv file only.');
-        return;
-      }
-      document.getElementById('fileNameLabel').textContent = `Selected: ${file.name}`;
-      document.getElementById('diagBanner').classList.add('hidden');
-      document.getElementById('successBanner').classList.add('hidden');
-
-      Papa.parse(file, {
-        header: true,
-        skipEmptyLines: true,
-        transformHeader: (h) => h.trim(),
-        complete: (results) => {
-          if (results.errors.length > 0) console.warn('Parse warnings:', results.errors);
-          parsedRows = results.data;
-          renderPreview(results.meta.fields);
-        },
-        error: (err) => showError('Error parsing file: ' + err.message)
-      });
-    }
-
-    function renderPreview(headers) {
-      const missing = REQUIRED_COLUMNS.filter(col => !headers.includes(col));
-      const warningEl = document.getElementById('parseWarning');
-      if (missing.length > 0) {
-        warningEl.textContent = `Missing columns: ${missing.join(', ')}`;
-        warningEl.classList.remove('hidden');
-      } else {
-        warningEl.classList.add('hidden');
-      }
-
-      document.getElementById('rowCount').textContent = parsedRows.length;
-      const tbody = document.getElementById('previewTableBody');
-      tbody.innerHTML = '';
-      parsedRows.slice(0, 10).forEach(row => {
-        const tr = document.createElement('tr');
-        tr.innerHTML = `
-          <td class="p-3 whitespace-nowrap">${escapeHtml(row.acct_no)}</td>
-          <td class="p-3">${escapeHtml(row.acct_name)}</td>
-          <td class="p-3">${escapeHtml(row.address)}</td>
-          <td class="p-3 text-right">${escapeHtml(row.kwh_used)}</td>
-          <td class="p-3 text-right font-semibold">${escapeHtml(row.total_billed)}</td>
-          <td class="p-3 whitespace-nowrap">${escapeHtml(row.due_date)}</td>`;
-        tbody.appendChild(tr);
-      });
-      if (parsedRows.length > 10) {
-        const tr = document.createElement('tr');
-        tr.innerHTML = `<td colspan="6" class="p-3 text-center text-ink-700 bg-paper-50">... and ${parsedRows.length - 10} more records</td>`;
-        tbody.appendChild(tr);
-      }
-      document.getElementById('previewSection').classList.remove('hidden');
-    }
-
-    function resetUpload() {
-      parsedRows = [];
-      fileInput.value = '';
-      document.getElementById('fileNameLabel').textContent = '';
-      document.getElementById('previewSection').classList.add('hidden');
-    }
-
-    function toNumberOrNull(val) {
-      if (val === undefined || val === null || val === '') return null;
-      const n = Number(val);
-      return isNaN(n) ? null : n;
-    }
-
-    function toDateOrNull(val) {
-      if (!val) return null;
-      return val.trim();
-    }
-
-    async function countMatchedAccounts(acctNos) {
-      try {
-        const unique = [...new Set(acctNos)];
-        const { data, error } = await _supabase.from('profiles').select('account_number').in('account_number', unique);
-        if (error) return null;
-        return new Set((data || []).map(p => p.account_number)).size;
-      } catch (_) {
-        return null;
-      }
-    }
-
-    async function confirmUpload() {
-      const batchName = document.getElementById('batchNameInput').value.trim();
-      const billingMonth = document.getElementById('billingMonthInput').value.trim();
-      const zoneCode = document.getElementById('zoneCodeInput').value.trim();
-      const uploadedBy = document.getElementById('uploadedByInput').value.trim();
-
-      if (!batchName || !billingMonth) { showError('Batch Name and Billing Month are required.'); return; }
-      if (parsedRows.length === 0) { showError('No CSV file has been uploaded yet.'); return; }
-
-      const btn = document.getElementById('confirmUploadBtn');
-      btn.disabled = true;
-      btn.textContent = 'Uploading...';
-
-      try {
-        const noBill = parsedRows.filter(r => !String(r.total_billed || '').trim() || !String(r.due_date || '').trim());
-        if (noBill.length) throw new Error(`${noBill.length} row(s) have no total_billed or due_date. Fill them in or delete those rows.`);
-
-        const { data: batchData, error: batchError } = await _supabase
-          .from('reading_batches')
-          .insert({
-            batch_name: batchName,
-            billing_month: billingMonth,
-            zone_code: zoneCode || null,
-            uploaded_by: uploadedBy || null,
-            total_records: parsedRows.length,
-          })
-          .select()
-          .single();
-        if (batchError) throw batchError;
-
-        const statementsToInsert = parsedRows.map(row => ({
-          batch_id: batchData.id,
-          acct_no: row.acct_no?.trim(),
-          acct_name: row.acct_name?.trim(),
-          address: row.address?.trim(),
-          meter_brand: row.meter_brand?.trim() || null,
-          meter_serial: row.meter_serial?.trim() || null,
-          meter_type: row.meter_type?.trim() || null,
-          billing_year_month: row.billing_year_month?.trim() || billingMonth,
-          period_from: toDateOrNull(row.period_from),
-          period_to: toDateOrNull(row.period_to),
-          due_date: toDateOrNull(row.due_date),
-          present_reading: toNumberOrNull(row.present_reading),
-          previous_reading: toNumberOrNull(row.previous_reading),
-          kwh_used: toNumberOrNull(row.kwh_used),
-          total_billed: toNumberOrNull(row.total_billed),
-          status: 'Unpaid',
-        }));
-
-        const invalidRows = statementsToInsert.filter(s => !s.acct_no);
-        if (invalidRows.length > 0) throw new Error(`${invalidRows.length} row(s) have no acct_no. Please check the CSV file.`);
-
-        const { error: insertError } = await _supabase.from('billing_statements').insert(statementsToInsert);
-        if (insertError) throw insertError;
-
-        const matched = await countMatchedAccounts(statementsToInsert.map(s => s.acct_no));
-        const matchText = matched === null ? '' : ` ${matched} account(s) matched with members in the app and can now see their bill.`;
-        showSuccess(`✓ Successfully uploaded ${statementsToInsert.length} billing statement(s) for "${batchName}".${matchText}`);
-
-        resetUpload();
-        document.getElementById('batchNameInput').value = '';
-        document.getElementById('billingMonthInput').value = '';
-        document.getElementById('zoneCodeInput').value = '';
-        loadStatements(); 
-      } catch (err) {
-        showError('Error: ' + (err.message || JSON.stringify(err)));
-      } finally {
-        btn.disabled = false;
-        btn.textContent = 'Confirm & Upload to Database';
-      }
-    }
-  </script>
-
-  <script src="sidebar.js"></script>
+  });
+
+  init();
+</script>
+<script src="sidebar.js"></script>
 </body>
 </html>
