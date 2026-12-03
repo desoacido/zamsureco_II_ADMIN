@@ -107,12 +107,14 @@
             <button class="tab" data-tab="overdue" role="tab">Overdue Notices</button>
             <button class="tab" data-tab="disconnected" role="tab">Disconnected</button>
             <button class="tab" data-tab="settled" role="tab">Settled / Cleared</button>
+            <button class="tab" data-tab="accounts" role="tab">Energized Accounts</button>
           </div>
           <div class="relative w-full sm:w-80">
             <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-700/60" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
             <input id="search" type="search" placeholder="Search Account No. or Consumer..." class="field pl-9" aria-label="Search statements">
           </div>
         </div>
+        <div id="stmtView" class="flex flex-col flex-1 min-h-0">
         <div class="scroll-box flex-1 min-h-0">
           <table class="app-table w-full text-left text-sm border-collapse">
             <thead><tr>
@@ -122,6 +124,25 @@
           </table>
         </div>
         <p id="caption" class="px-5 py-3 text-xs text-ink-700 border-t border-line"></p>
+        </div>
+
+        <div id="accView" class="hidden flex flex-col flex-1 min-h-0">
+          <div class="px-5 py-3 flex flex-wrap items-center gap-3 border-b border-line">
+            <label class="text-xs font-medium" for="accMonth">Billing month</label>
+            <select id="accMonth" class="field" style="width:auto;min-width:150px"></select>
+            <select id="accFilter" class="field" style="width:auto" aria-label="Bill filter">
+              <option value="all">All energized</option><option value="nobill">No bill yet</option><option value="billed">Has bill</option>
+            </select>
+            <button id="accDownload" class="btn btn-ghost sm:ml-auto">Download CSV template</button>
+          </div>
+          <div class="scroll-box flex-1 min-h-0">
+            <table class="app-table w-full text-left text-sm border-collapse">
+              <thead><tr><th>Account No. &amp; Consumer</th><th>Address</th><th>Date Energized</th><th>Bill for Month</th></tr></thead>
+              <tbody id="accRows" class="divide-y divide-line"><tr><td colspan="4" class="px-5 py-12 text-center text-ink-700">Loading…</td></tr></tbody>
+            </table>
+          </div>
+          <p id="accCaption" class="px-5 py-3 text-xs text-ink-700 border-t border-line"></p>
+        </div>
       </section>
     </main>
   </div>
@@ -131,7 +152,7 @@
     <div class="bg-white rounded-lg shadow-2xl w-full max-w-xl max-h-[92vh] overflow-y-auto">
       <div class="px-6 pt-6 pb-2">
         <h2 class="text-lg font-semibold">Upload Billing CSV</h2>
-        <p class="text-sm text-ink-700 mt-1">Statements appear in the member app once uploaded. Members must be energized and have an account number.</p>
+        <p class="text-sm text-ink-700 mt-1">Statements are published only for energized accounts (from Applications). Other accounts in the CSV are skipped.</p>
       </div>
       <div class="px-6 py-4 space-y-4">
         <div id="upError" class="hidden bg-[#F5D0CC] text-[#8C2A22] text-sm rounded-lg p-3"></div>
@@ -182,6 +203,7 @@
   window._supabase = _supabase;
 
   let statements = [], accountStatus = {}, settings = { days: 30 };
+  let energized = [], energizedOk = false, shownAccounts = [];
   let tab = 'all', catFilter = null, selected = null, parsedRows = [], session = null;
 
   // ---------- helpers ----------
@@ -225,15 +247,19 @@
     await load();
   }
   async function load() {
-    const [set, acc, st] = await Promise.all([
+    const [set, acc, st, app] = await Promise.all([
       _supabase.from('system_settings').select('key, value'),
       _supabase.from('account_status').select('*'),
       _supabase.from('billing_statements').select('*').order('due_date', { ascending: false }),
+      _supabase.from('service_applications').select('account_number, consumer_name, address, installed_at')
+        .eq('status', 'Energized').not('account_number', 'is', null).order('account_number', { ascending: true }),
     ]);
     (set.data || []).forEach(r => { if (r.key === 'disconnection_after_days') settings.days = Number(r.value) || 30; });
     accountStatus = {}; (acc.data || []).forEach(r => { accountStatus[r.acct_no] = r; });
+    energizedOk = !app.error; energized = app.error ? [] : (app.data || []);
     if (st.error) { $('rows').innerHTML = `<tr><td colspan="7" class="px-5 py-12 text-center text-[#8C2A22]">Error: ${esc(st.error.message)}</td></tr>`; return; }
     statements = st.data || [];
+    fillMonths();
     render();
   }
 
@@ -246,6 +272,10 @@
     $('kCut').textContent = count('cut');
     document.querySelectorAll('.tab').forEach(b => { const on = b.dataset.tab === tab && !catFilter; b.classList.toggle('active', on); b.setAttribute('aria-selected', on); });
 
+    const isAcc = tab === 'accounts';
+    $('stmtView').classList.toggle('hidden', isAcc);
+    $('accView').classList.toggle('hidden', !isAcc);
+    if (isAcc) { renderAccounts(); return; }
     const q = $('search').value.trim().toLowerCase();
     let rows = statements.filter(s => {
       const c = category(s);
@@ -274,6 +304,49 @@
   document.getElementById('tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) { tab = b.dataset.tab; catFilter = null; render(); } });
   document.querySelectorAll('.kpi').forEach(k => k.addEventListener('click', () => { tab = k.dataset.tab; catFilter = k.dataset.cat || null; render(); }));
   $('search').addEventListener('input', render);
+
+  // ---------- energized accounts (from Applications) ----------
+  const BILLING_START = '2026-08';
+  function fillMonths() {
+    const sel = $('accMonth'), prev = sel.value;
+    const now = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 7);
+    const end = now >= BILLING_START ? now : BILLING_START;
+    const months = []; let [y, m] = BILLING_START.split('-').map(Number); const [ey, em] = end.split('-').map(Number);
+    while (y < ey || (y === ey && m <= em)) { months.push(`${y}-${String(m).padStart(2, '0')}`); if (++m > 12) { m = 1; y++; } }
+    months.reverse();
+    const have = new Set(statements.map(s => String(s.billing_year_month || '').slice(0, 7)));
+    sel.innerHTML = months.map(x => `<option value="${x}">${fmtMonth(x)}</option>`).join('');
+    sel.value = months.includes(prev) ? prev : (months.find(x => have.has(x)) || months[0]);
+  }
+  function renderAccounts() {
+    const body = $('accRows');
+    if (!energizedOk) { body.innerHTML = `<tr><td colspan="4" class="px-5 py-12 text-center text-[#8C2A22]">Could not load energized accounts from Applications.</td></tr>`; $('accCaption').textContent = ''; shownAccounts = []; return; }
+    const month = $('accMonth').value, f = $('accFilter').value, q = $('search').value.trim().toLowerCase();
+    const byAcct = {};
+    statements.filter(s => String(s.billing_year_month || '').slice(0, 7) === month).forEach(s => { byAcct[s.acct_no] = s; });
+    const all = energized.map(a => ({ ...a, stmt: byAcct[a.account_number] || null }));
+    const noBill = all.filter(r => !r.stmt).length;
+    shownAccounts = all.filter(r => (f === 'all' || (f === 'nobill' ? !r.stmt : !!r.stmt)) && (!q || `${r.account_number} ${r.consumer_name || ''}`.toLowerCase().includes(q)));
+    $('accCaption').textContent = `${all.length} energized account${all.length === 1 ? '' : 's'} · ${all.length - noBill} with a ${fmtMonth(month)} bill · ${noBill} no bill yet`;
+    body.innerHTML = shownAccounts.length ? shownAccounts.map(r => `<tr>
+        <td class="px-4 py-3"><div class="font-semibold">${esc(r.consumer_name || '—')}</div><div class="num text-xs text-ink-700 mt-0.5">${esc(r.account_number)}</div></td>
+        <td class="px-4 py-3 text-ink-700">${esc(r.address || '—')}</td>
+        <td class="px-4 py-3 whitespace-nowrap">${fmtDate(r.installed_at)}</td>
+        <td class="px-4 py-3">${r.stmt ? `${pill(category(r.stmt))} <span class="num text-xs ml-1">${peso(r.stmt.total_billed)}</span>` : '<span class="text-xs text-ink-700">No bill yet</span>'}</td>
+      </tr>`).join('') : `<tr><td colspan="4" class="px-5 py-14 text-center text-ink-700">${energized.length ? 'No accounts match.' : 'No energized accounts yet. Energize an applicant in Applications first.'}</td></tr>`;
+  }
+  $('accMonth').addEventListener('change', renderAccounts);
+  $('accFilter').addEventListener('change', renderAccounts);
+  $('accDownload').addEventListener('click', () => {
+    if (!shownAccounts.length) { toast('No accounts to download.', false); return; }
+    const month = $('accMonth').value;
+    const safe = (v) => { v = String(v ?? ''); return /^[=+\-@]/.test(v) ? "'" + v : v; };
+    const data = shownAccounts.map(a => [a.account_number, a.consumer_name, a.address, month, '', '', ''].map(safe));
+    const csv = Papa.unparse({ fields: ['acct_no', 'acct_name', 'address', 'billing_year_month', 'due_date', 'kwh_used', 'total_billed'], data });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' }));
+    a.download = `billing_template_${month}.csv`; a.click(); URL.revokeObjectURL(a.href);
+  });
 
   // ---------- manage (view + settle flag; no payment details are recorded) ----------
   $('rows').addEventListener('click', (e) => {
@@ -309,6 +382,13 @@
   const num = (v) => { if (v === undefined || v === null || String(v).trim() === '') return null; const n = Number(String(v).replace(/,/g, '')); return isNaN(n) ? null : n; };
   const txt = (v) => (v === undefined || v === null || String(v).trim() === '') ? null : String(v).trim();
 
+  function splitEnergized(rows) {
+    if (!energizedOk) return { ok: rows, skipped: [] };
+    const set = new Set(energized.map(a => String(a.account_number).trim()));
+    const ok = [], skipped = [];
+    rows.forEach(r => (set.has(txt(r.acct_no)) ? ok : skipped).push(r));
+    return { ok, skipped };
+  }
   function upError(msg) { const b = $('upError'); b.textContent = msg; b.classList.toggle('hidden', !msg); }
   function resetUpload() {
     parsedRows = []; $('upFile').value = ''; $('upPreview').classList.add('hidden'); $('upConfirm').disabled = true; upError('');
@@ -328,13 +408,18 @@
       complete: (r) => {
         parsedRows = r.data;
         const missing = REQUIRED.filter(c => !(r.meta.fields || []).includes(c));
-        $('upWarn').textContent = missing.length ? `Missing columns: ${missing.join(', ')}` : '';
-        $('upWarn').classList.toggle('hidden', !missing.length);
-        $('upCount').textContent = parsedRows.length;
+        const { skipped } = splitEnergized(parsedRows);
+        const warns = [];
+        if (missing.length) warns.push(`Missing columns: ${missing.join(', ')}.`);
+        if (skipped.length) warns.push(`${skipped.length} account(s) are not energized in Applications and will be skipped (e.g. ${skipped.slice(0, 3).map(x => txt(x.acct_no) || 'blank').join(', ')}).`);
+        if (!energizedOk) warns.push('Energized accounts could not be loaded, so accounts are not being checked.');
+        $('upWarn').textContent = warns.join(' ');
+        $('upWarn').classList.toggle('hidden', !warns.length);
+        $('upCount').textContent = parsedRows.length - skipped.length;
         $('upSample').innerHTML = parsedRows.slice(0, 5).map(x => `<tr><td class="p-2">${esc(x.acct_no)}</td><td class="p-2">${esc(x.acct_name)}</td><td class="p-2 text-right">${esc(x.kwh_used)} kWh</td><td class="p-2 text-right">${esc(x.total_billed)}</td><td class="p-2">${esc(x.due_date)}</td></tr>`).join('')
           + (parsedRows.length > 5 ? `<tr><td colspan="5" class="p-2 text-center text-ink-700">… and ${parsedRows.length - 5} more</td></tr>` : '');
         $('upPreview').classList.remove('hidden');
-        $('upConfirm').disabled = !parsedRows.length || missing.length > 0;
+        $('upConfirm').disabled = !(parsedRows.length - skipped.length) || missing.length > 0;
       },
       error: (err) => upError('Could not read the file: ' + err.message),
     });
@@ -345,21 +430,23 @@
     if (!month) { upError('Choose the billing month.'); return; }
     const btn = $('upConfirm'); btn.disabled = true; btn.textContent = 'Publishing…'; upError('');
     try {
-      const bad = parsedRows.filter(r => !txt(r.acct_no) || num(r.total_billed) === null || !txt(r.due_date));
+      const { ok: rows, skipped } = splitEnergized(parsedRows);
+      if (!rows.length) throw new Error('None of the accounts in this CSV are energized in Applications.');
+      const bad = rows.filter(r => !txt(r.acct_no) || num(r.total_billed) === null || !txt(r.due_date));
       if (bad.length) throw new Error(`${bad.length} row(s) are missing acct_no, total_billed, or due_date. Fix the CSV and try again.`);
 
       const mine = (r) => (txt(r.billing_year_month) || month).slice(0, 7);
       const existing = new Set(statements.map(s => `${s.acct_no}|${String(s.billing_year_month).slice(0, 7)}`));
-      const dupes = parsedRows.filter(r => existing.has(`${txt(r.acct_no)}|${mine(r)}`));
+      const dupes = rows.filter(r => existing.has(`${txt(r.acct_no)}|${mine(r)}`));
       if (dupes.length) throw new Error(`${dupes.length} statement(s) already exist for that account and month (e.g. ${txt(dupes[0].acct_no)}). Remove them from the CSV to avoid duplicates.`);
 
       const { data: batch, error: bErr } = await _supabase.from('reading_batches').insert({
         batch_name: $('upName').value.trim() || `Billing ${month}`, billing_month: month,
-        uploaded_by: (session && session.user && session.user.email) || null, total_records: parsedRows.length,
+        uploaded_by: (session && session.user && session.user.email) || null, total_records: rows.length,
       }).select().single();
       if (bErr) throw bErr;
 
-      const payload = parsedRows.map(r => ({
+      const payload = rows.map(r => ({
         batch_id: batch.id, acct_no: txt(r.acct_no), acct_name: txt(r.acct_name), address: txt(r.address),
         meter_brand: txt(r.meter_brand), meter_serial: txt(r.meter_serial), meter_type: txt(r.meter_type),
         billing_year_month: txt(r.billing_year_month) || month, period_from: txt(r.period_from), period_to: txt(r.period_to),
@@ -369,7 +456,7 @@
       const { error: iErr } = await _supabase.from('billing_statements').insert(payload);
       if (iErr) throw iErr;
 
-      closeUp(); toast(`Published ${payload.length} statement${payload.length === 1 ? '' : 's'}. Members can now view them in the app.`); load();
+      closeUp(); toast(`Published ${payload.length} statement${payload.length === 1 ? '' : 's'}. Members can now view them in the app.${skipped.length ? ` ${skipped.length} skipped (not energized).` : ''}`); load();
     } catch (err) {
       upError(err.message || 'Upload failed.');
     } finally {
