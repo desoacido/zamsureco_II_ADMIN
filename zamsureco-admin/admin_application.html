@@ -1262,8 +1262,9 @@
         ['PMES', app.pmes_schedule ? `${fmtDate(app.pmes_schedule)}${app.pmes_venue ? ' · ' + app.pmes_venue : ''}${app.pmes_attended ? ' · attended' : ''}` : ''],
         ['Paper submission', fmtDate(app.submission_schedule)],
         ['Inspection', app.inspection_schedule ? `${fmtDate(app.inspection_schedule)}${app.inspector_name ? ' · ' + app.inspector_name : ''}` : ''],
-        ['Service invoice', app.or_number ? `Invoice ${app.or_number}${app.paid_at ? ' · ' + fmtDate(app.paid_at) : ''}` : ''],
+        ['Service invoice', app.or_number ? `Invoice ${app.or_number}${app.paid_at ? ' · ' + new Date(app.paid_at).toLocaleDateString('en-PH', { dateStyle: 'medium', timeZone: 'Asia/Manila' }) : ''}` : ''],
         ['Installation', fmtDate(app.installation_schedule)],
+        ['Energized', fmtDate(app.installed_at)],
         ['Reconnection', app.reconnection_schedule ? `${fmtDate(app.reconnection_schedule)}${app.assigned_crew ? ' · ' + app.assigned_crew : ''}` : ''],
         ['Transfer', app.transfer_schedule ? `${fmtDate(app.transfer_schedule)}${app.assigned_crew ? ' · ' + app.assigned_crew : ''}` : ''],
       ].filter(r => r[1]);
@@ -1521,7 +1522,16 @@
         'PMES schedule saved. The applicant can now see it in the app.',
         notice);
     }
-    function actPmesAttended() { updateApp({ pmes_attended: true, status: 'PMES Completed' }, 'PMES attendance recorded.'); }
+    // Sequence guard: a step cannot be recorded before its scheduled date and time
+    function notYet(schedule, what) {
+      if (schedule && new Date(schedule) > new Date()) {
+        toast(`Not allowed yet: the ${what} is scheduled on ${fmtDate(schedule)}.`, false);
+        return true;
+      }
+      return false;
+    }
+
+    function actPmesAttended() { if (notYet(current.pmes_schedule, 'PMES')) return; updateApp({ pmes_attended: true, status: 'PMES Completed' }, 'PMES attendance recorded.'); }
     function actSetSubmission() {
       const date = val('subDate');
       if (!date) { toast('Please set the submission date and time.', false); return; }
@@ -1537,6 +1547,7 @@
         'Transfer scheduled. The member can now see it in the app.');
     }
     async function actTransferDone() {
+      if (notYet(current.transfer_schedule, 'transfer')) return;
       const ok = await confirmDialog({
         title: 'Mark as transferred?',
         message: `Account ${current.account_number || ''} will be served at the new location. The account number stays the same.`,
@@ -1550,18 +1561,22 @@
       const date = val('inspDate'), name = val('inspName');
       if (!date || !name) { toast('Please set the inspection date and choose the engineer.', false); return; }
       if (isPast(date)) { toast('The inspection schedule cannot be in the past.', false); return; }
+      if (current.pmes_schedule && new Date(date) < new Date(current.pmes_schedule)) { toast('The inspection cannot be earlier than the PMES.', false); return; }
       updateApp({ inspection_schedule: fromLocalInput(date), inspector_name: name, inspection_remarks: null, status: 'For Inspection' }, 'Inspection scheduled.');
     }
     function actInspectionPassed() {
+      if (notYet(current.inspection_schedule, 'inspection')) return;
       updateApp({ inspection_remarks: val('inspRemarks') || null, status: 'For Payment', passed_at: new Date().toISOString() },
         'Inspection passed. A pole slot was reserved and the applicant was told to pay at the cashier.');
     }
     function actInspectionFailed() {
+      if (notYet(current.inspection_schedule, 'inspection')) return;
       const remarks = val('inspRemarks');
       if (!remarks) { toast("Please write the engineer's findings.", false); return; }
       updateApp({ inspection_remarks: remarks, status: 'Inspection Failed' }, 'Inspection marked as failed.');
     }
     async function actMarkPaid() {
+      if (notYet(current.inspection_schedule, 'inspection')) return;
       const or = val('orNumber');
       const orDate = val('orDate');
       if (!or) { toast('Please enter the invoice number.', false); return; }
@@ -1583,6 +1598,7 @@
         isTransfer(current) ? 'Invoice number saved. You can now schedule the transfer.' : 'Invoice number saved. You can now schedule the installation.');
     }
     function actSetInstallation() {
+      if (notYet(current.inspection_schedule, 'inspection')) return;
       const date = val('instDate');
       if (!date) { toast('Please set the installation date and time.', false); return; }
       if (isPast(date)) { toast('The installation schedule cannot be in the past.', false); return; }
@@ -1603,6 +1619,8 @@
     }
 
     async function actEnergize() {
+      if (notYet(current.inspection_schedule, 'inspection')) return;
+      if (notYet(current.installation_schedule, 'installation')) return;
       const acct = val('acctNo');
       if (!acct) { toast('Please enter the account number.', false); return; }
       if (!ACCT_PATTERN.test(acct)) { toast('Use the format 01-2345-6789.', false); return; }
@@ -1621,7 +1639,7 @@
         okText: 'Mark as energized', tone: 'ok',
       });
       if (!ok) return;
-      updateApp({ account_number: acct, status: 'Energized' }, "Energized! The account number was sent to the member's profile.");
+      updateApp({ account_number: acct, status: 'Energized', installed_at: new Date().toISOString() }, "Energized! The account number was sent to the member's profile.");
     }
     function actSaveRemarks() { updateApp({ remarks: val('remarksInput') || null }, 'Note saved.'); }
     async function actReject() {
@@ -1653,6 +1671,7 @@
         'Reconnection scheduled. The member can now see it in the app.');
     }
     async function actReconDone() {
+      if (notYet(current.reconnection_schedule, 'reconnection')) return;
       const ok = await confirmDialog({
         title: 'Mark as reconnected?',
         message: `Account ${current.account_number || ''} will be set back to Active.`,
