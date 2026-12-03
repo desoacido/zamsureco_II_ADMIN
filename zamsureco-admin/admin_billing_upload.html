@@ -10,6 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
 <script src="theme.js"></script>
+<script src="personnel.js"></script>
 <script>
   tailwind.config = { theme: { extend: {
     colors: {
@@ -81,7 +82,10 @@
           <p class="text-sm text-ink-700">Upload &amp; publish monthly consumer statements for mobile app viewing only</p>
         </div>
       </div>
-      <button id="openUpload" class="btn btn-primary">Upload Billing CSV</button>
+      <div class="flex flex-wrap gap-2">
+        <button id="openSettings" class="btn btn-ghost">Billing settings</button>
+        <button id="openUpload" class="btn btn-primary">Upload Billing CSV</button>
+      </div>
     </header>
 
     <main class="flex-1 min-h-0 p-4 lg:p-6 flex flex-col gap-4 overflow-y-auto">
@@ -196,13 +200,51 @@
     </div>
   </div>
 
+  <!-- Billing settings modal -->
+  <div id="setModal" class="modal hidden fixed inset-0 z-[500] items-center justify-center p-4" style="background:rgba(11,21,85,.45)">
+    <div class="bg-white rounded-lg shadow-2xl w-full max-w-md">
+      <div class="px-6 pt-6 pb-4">
+        <h2 class="text-lg font-semibold">Billing settings</h2>
+        <p class="text-sm text-ink-700 mt-1">Used for disconnection and reconnection. Changes apply right away to this page and the member app.</p>
+        <div class="mt-4 space-y-4">
+          <div><label class="block text-xs font-medium mb-1.5" for="setDays">Days after due date before disconnection</label><input id="setDays" type="number" min="1" class="field num"></div>
+          <div><label class="block text-xs font-medium mb-1.5" for="setFee">Reconnection fee (₱)</label><input id="setFee" type="number" min="0" step="0.01" class="field num"></div>
+        </div>
+      </div>
+      <div class="px-6 py-4 bg-paper-50 border-t border-line flex justify-end gap-2 rounded-b-lg">
+        <button class="btn btn-ghost" id="setCancel">Cancel</button>
+        <button class="btn btn-primary" id="setSave">Save settings</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Disconnection modal -->
+  <div id="discModal" class="modal hidden fixed inset-0 z-[500] items-center justify-center p-4" style="background:rgba(11,21,85,.45)">
+    <div class="bg-white rounded-lg shadow-2xl w-full max-w-md">
+      <div class="px-6 pt-6 pb-4">
+        <h2 class="text-lg font-semibold" id="discTitle">Schedule disconnection</h2>
+        <p class="text-sm text-ink-700 mt-1" id="discInfo"></p>
+        <p class="text-xs text-ink-700 mt-2" id="discHelp"></p>
+        <div id="discScheduleFields" class="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div><label class="block text-xs font-medium mb-1.5" for="discDate">Date &amp; time</label><input id="discDate" type="datetime-local" class="field"></div>
+          <div><label class="block text-xs font-medium mb-1.5" for="discCrew">Assigned lineman / crew</label><select id="discCrew" class="field" data-personnel="Line Crew"></select></div>
+        </div>
+        <div class="mt-3" id="discRemarksWrap"><label class="block text-xs font-medium mb-1.5" for="discRemarks">Remarks (optional)</label><input id="discRemarks" type="text" class="field" placeholder="e.g. Final notice given"></div>
+      </div>
+      <div class="px-6 py-4 bg-paper-50 border-t border-line flex justify-end gap-2 rounded-b-lg">
+        <button class="btn btn-ghost" id="discCancel">Close</button>
+        <button class="btn" id="discSave" style="background:#A33B34;color:#fff">Save schedule</button>
+      </div>
+    </div>
+  </div>
+
   <div id="toast" class="hidden fixed bottom-6 right-6 max-w-sm px-4 py-3 rounded-lg text-sm font-semibold shadow-lg z-[600]"></div>
 
 <script>
   const _supabase = supabase.createClient('https://zrnvivattocqvxlxzsld.supabase.co', 'sb_publishable_PUfegf_zyb5B_gVas_SLyw_mto9NFGF');
   window._supabase = _supabase;
 
-  let statements = [], accountStatus = {}, settings = { days: 30 };
+  let statements = [], accountStatus = {}, settings = { days: 30, fee: 150 };
   let energized = [], energizedOk = false, shownAccounts = [];
   let tab = 'all', catFilter = null, selected = null, parsedRows = [], session = null;
 
@@ -237,7 +279,11 @@
     current: ['pill-current', 'Current (Unpaid)'], overdue: ['pill-overdue', 'Overdue / Past Due'],
     cut: ['pill-cut', 'For Disconnection'], disconnected: ['pill-disc', 'Disconnected'], settled: ['pill-settled', 'Settled / Cleared'],
   };
-  const pill = (c) => `<span class="pill ${PILLS[c][0]}">${PILLS[c][1]}</span>`;
+  const acctRow = (a) => accountStatus[a] || {};
+  const isSched = (a) => acctRow(a).status === 'Disconnection Scheduled';
+  const pill = (c, s) => `<span class="pill ${PILLS[c][0]}">${c === 'cut' && s && isSched(s.acct_no) ? 'Disconnection Scheduled' : PILLS[c][1]}</span>`;
+  const fmtDateTime = (v) => { const d = v ? new Date(v) : null; return !d || isNaN(d) ? '—' : d.toLocaleString('en-PH', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }); };
+  const nowLocalInput = () => { const d = new Date(); d.setSeconds(0, 0); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
 
   // ---------- load ----------
   async function init() {
@@ -254,7 +300,7 @@
       _supabase.from('service_applications').select('account_number, consumer_name, address, installed_at')
         .eq('status', 'Energized').not('account_number', 'is', null).order('account_number', { ascending: true }),
     ]);
-    (set.data || []).forEach(r => { if (r.key === 'disconnection_after_days') settings.days = Number(r.value) || 30; });
+    (set.data || []).forEach(r => { if (r.key === 'disconnection_after_days') settings.days = Number(r.value) || 30; if (r.key === 'reconnection_fee') settings.fee = Number(r.value) || 0; });
     accountStatus = {}; (acc.data || []).forEach(r => { accountStatus[r.acct_no] = r; });
     energizedOk = !app.error; energized = app.error ? [] : (app.data || []);
     if (st.error) { $('rows').innerHTML = `<tr><td colspan="7" class="px-5 py-12 text-center text-[#8C2A22]">Error: ${esc(st.error.message)}</td></tr>`; return; }
@@ -290,13 +336,13 @@
     $('rows').innerHTML = rows.length ? rows.map(s => {
       const c = category(s);
       return `<tr>
-        <td class="px-4 py-3"><div class="font-semibold">${esc(s.acct_name || '—')}</div><div class="num text-xs text-ink-700 mt-0.5">${esc(s.acct_no)}</div></td>
+        <td class="px-4 py-3"><div class="font-semibold">${esc(s.acct_name || '—')}</div><div class="num text-xs text-ink-700 mt-0.5">${esc(s.acct_no)}</div>${c === 'cut' && isSched(s.acct_no) ? `<div class="mt-1.5 inline-block text-[11px] leading-snug font-medium bg-gold-100 text-gold-700 px-2 py-1 rounded"><div>Disconnection · ${esc(fmtDateTime(acctRow(s.acct_no).disconnection_schedule))}</div>${acctRow(s.acct_no).assigned_crew ? `<div>${esc(acctRow(s.acct_no).assigned_crew)}</div>` : ''}</div>` : ''}</td>
         <td class="px-4 py-3 whitespace-nowrap">${fmtMonth(s.billing_year_month)}</td>
         <td class="px-4 py-3 whitespace-nowrap">${s.kwh_used ?? '—'} kWh</td>
         <td class="px-4 py-3 num whitespace-nowrap">${peso(s.total_billed)}</td>
         <td class="px-4 py-3 num whitespace-nowrap">${esc(String(s.due_date || '—').slice(0, 10))}</td>
-        <td class="px-4 py-3">${pill(c)}</td>
-        <td class="px-4 py-3"><button class="btn-sm" data-manage="${esc(s.id)}">Manage</button></td>
+        <td class="px-4 py-3">${pill(c, s)}</td>
+        <td class="px-4 py-3"><div class="flex flex-wrap gap-2">${discButtons(s, c)}<button class="btn-sm" data-manage="${esc(s.id)}">Manage</button></div></td>
       </tr>`;
     }).join('') : `<tr><td colspan="7" class="px-5 py-14 text-center text-ink-700">${statements.length ? 'No statements match.' : 'No statements yet. Use Upload Billing CSV to publish the first batch.'}</td></tr>`;
   }
@@ -348,6 +394,91 @@
     a.download = `billing_template_${month}.csv`; a.click(); URL.revokeObjectURL(a.href);
   });
 
+  // ---------- billing settings ----------
+  $('openSettings').addEventListener('click', () => { $('setDays').value = settings.days; $('setFee').value = settings.fee; $('setModal').classList.remove('hidden'); });
+  function closeSettings() { $('setModal').classList.add('hidden'); }
+  $('setCancel').addEventListener('click', closeSettings);
+  $('setModal').addEventListener('click', (e) => { if (e.target.id === 'setModal') closeSettings(); });
+  $('setSave').addEventListener('click', async () => {
+    const days = parseInt($('setDays').value, 10), fee = Number($('setFee').value);
+    if (!(days >= 1)) { toast('Days must be 1 or more.', false); return; }
+    if (!(fee >= 0)) { toast('Fee must be 0 or more.', false); return; }
+    const now = new Date().toISOString();
+    const { error } = await _supabase.from('system_settings').upsert([
+      { key: 'disconnection_after_days', value: String(days), updated_at: now },
+      { key: 'reconnection_fee', value: String(fee), updated_at: now },
+    ]);
+    if (error) { toast('Error: ' + error.message, false); return; }
+    closeSettings(); toast('Settings saved.'); load();
+  });
+
+  // ---------- disconnection (schedule, mark disconnected, cancel, reconnect) ----------
+  function discButtons(s, c) {
+    if (c === 'disconnected') return `<button class="btn-sm" style="background:#3F7857;color:#fff;border-color:#3F7857" data-disc="${esc(s.acct_no)}" data-mode="reconnect">Reconnect</button>`;
+    if (c !== 'cut') return '';
+    const a = esc(s.acct_no);
+    const red = 'class="btn-sm" style="background:#A33B34;color:#fff;border-color:#A33B34"';
+    if (isSched(s.acct_no)) return `<button ${red} data-disc="${a}" data-mode="done">Mark disconnected</button><button class="btn-sm" data-disc="${a}" data-mode="cancel">Cancel order</button>`;
+    return `<button ${red} data-disc="${a}" data-mode="schedule">Schedule disconnection</button>`;
+  }
+  const DISC_MODES = {
+    schedule: { title: 'Schedule disconnection', help: 'The member sees the date in the app as a final warning. If the bill is settled before then, the order is cancelled automatically once all bills are cleared.', button: 'Save schedule', fields: true },
+    done: { title: 'Mark as disconnected?', help: 'Do this only after the lineman confirms the service was disconnected. The member will see "Disconnected" in the app.', button: 'Mark as disconnected', fields: false },
+    cancel: { title: 'Cancel disconnection order?', help: 'Use this if the member settled the bill or made an arrangement. The account stays active.', button: 'Cancel order', fields: false },
+    reconnect: { title: 'Reconnect service?', help: '', button: 'Reconnect account', fields: false },
+  };
+  let discAcct = null, discMode = 'schedule';
+  $('rows').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-disc]'); if (!b) return;
+    discAcct = b.dataset.disc; discMode = b.dataset.mode;
+    const m = DISC_MODES[discMode], row = acctRow(discAcct);
+    const unpaid = statements.filter(x => x.acct_no === discAcct && !isPaid(x));
+    const oldest = Math.max(0, ...unpaid.map(daysOverdue));
+    $('discTitle').textContent = m.title; $('discHelp').textContent = m.help;
+    if (discMode === 'reconnect') $('discHelp').textContent = `Reconnection fee: ${peso(settings.fee)}, collected at the office. ${unpaid.length ? 'This account still has ' + unpaid.length + ' unpaid bill(s). ' : ''}Confirm only after the member has settled and the crew is ready to restore service.`;
+    $('discInfo').textContent = `${(unpaid[0] || {}).acct_name || ''} · Acct ${discAcct} · ${unpaid.length} unpaid bill${unpaid.length === 1 ? '' : 's'} (${peso(unpaid.reduce((t, x) => t + Number(x.total_billed || 0), 0))}), oldest ${oldest} days overdue.`
+      + (discMode !== 'schedule' && row.disconnection_schedule ? ` Scheduled ${fmtDateTime(row.disconnection_schedule)}${row.assigned_crew ? ' · ' + row.assigned_crew : ''}.` : '');
+    $('discScheduleFields').classList.toggle('hidden', !m.fields);
+    $('discRemarksWrap').classList.toggle('hidden', discMode === 'cancel');
+    $('discDate').min = nowLocalInput(); $('discDate').value = '';
+    const crew = $('discCrew'); crew.dataset.current = ''; 
+    if (typeof fillPersonnel === 'function') fillPersonnel(_supabase, crew.parentElement);
+    $('discRemarks').value = '';
+    $('discSave').textContent = m.button;
+    $('discSave').style.background = ({ cancel: '#0B1555', reconnect: '#3F7857' })[discMode] || '#A33B34';
+    $('discModal').classList.remove('hidden');
+  });
+  function closeDisc() { $('discModal').classList.add('hidden'); discAcct = null; }
+  $('discCancel').addEventListener('click', closeDisc);
+  $('discModal').addEventListener('click', (e) => { if (e.target.id === 'discModal') closeDisc(); });
+  $('discSave').addEventListener('click', async () => {
+    if (!discAcct) return;
+    const now = new Date().toISOString(), remarks = $('discRemarks').value.trim() || null;
+    let fields, msg;
+    if (discMode === 'schedule') {
+      const date = $('discDate').value, crew = $('discCrew').value.trim();
+      if (!date) { toast('Set the date and time of the disconnection.', false); return; }
+      if (new Date(date) < new Date()) { toast('The schedule cannot be in the past.', false); return; }
+      if (!crew) { toast('Select the assigned lineman or crew.', false); return; }
+      fields = { status: 'Disconnection Scheduled', disconnection_schedule: new Date(date).toISOString(), assigned_crew: crew, remarks };
+      msg = `Disconnection scheduled for account ${discAcct}. The member will see the date in the app.`;
+    } else if (discMode === 'done') {
+      fields = { status: 'Disconnected', disconnected_at: now, remarks: remarks || acctRow(discAcct).remarks || null };
+      msg = `Account ${discAcct} marked as disconnected.`;
+    } else if (discMode === 'reconnect') {
+      fields = { status: 'Active', disconnection_schedule: null, assigned_crew: null, remarks };
+      msg = `Account ${discAcct} reconnected.`;
+    } else {
+      fields = { status: 'Active', disconnection_schedule: null, assigned_crew: null };
+      msg = `Disconnection order for account ${discAcct} was cancelled.`;
+    }
+    const btn = $('discSave'), label = btn.textContent; btn.disabled = true; btn.textContent = 'Saving…';
+    const { error } = await _supabase.from('account_status').upsert({ acct_no: discAcct, ...fields, updated_at: now });
+    btn.disabled = false; btn.textContent = label;
+    if (error) { toast('Error: ' + error.message, false); return; }
+    closeDisc(); toast(msg); load();
+  });
+
   // ---------- manage (view + settle flag; no payment details are recorded) ----------
   $('rows').addEventListener('click', (e) => {
     const b = e.target.closest('[data-manage]'); if (!b) return;
@@ -374,7 +505,15 @@
     const { error } = await _supabase.from('billing_statements').update(fields).eq('id', selected.id);
     btn.disabled = false;
     if (error) { toast('Error: ' + error.message, false); return; }
-    closeMg(); toast(paid ? 'Statement set back to unpaid.' : 'Statement marked as settled.'); load();
+    let cancelled = false;
+    const acct = selected.acct_no;
+    if (!paid && isSched(acct) && !statements.some(x => x.acct_no === acct && x.id !== selected.id && !isPaid(x))) {
+      const r = await _supabase.from('account_status').update({ status: 'Active', disconnection_schedule: null, assigned_crew: null, updated_at: new Date().toISOString() }).eq('acct_no', acct);
+      cancelled = !r.error;
+    }
+    closeMg();
+    toast(paid ? 'Statement set back to unpaid.' : (cancelled ? 'Marked as settled. All bills are cleared, so the disconnection order was cancelled.' : 'Statement marked as settled.'));
+    load();
   });
 
   // ---------- upload ----------
@@ -397,7 +536,7 @@
   const closeUp = () => $('upModal').classList.add('hidden');
   $('upCancel').addEventListener('click', closeUp);
   $('upModal').addEventListener('click', (e) => { if (e.target.id === 'upModal') closeUp(); });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeUp(); closeMg(); } });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeUp(); closeMg(); closeDisc(); closeSettings(); } });
 
   $('upFile').addEventListener('change', (e) => {
     const f = e.target.files[0]; if (!f) return;
