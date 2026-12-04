@@ -8,6 +8,8 @@
 <!-- Shared colors and fonts (taken from the ZAMSURECO II logo) -->
 <script src="theme.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<!-- Login check: hides the page and sends logged-out users to the login page -->
+<script src="auth.js"></script>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <style>
@@ -1421,7 +1423,8 @@
     // ---------- Boot ----------
     initDashMap();
     (async () => {
-      dashRole = await applyDashboardRole();
+      dashRole = await requireAdmin(_supabase);   // not logged in / not an admin → login page
+      if (!dashRole) return;
       hideForRole();
       loadKpis();
       loadGrid();
