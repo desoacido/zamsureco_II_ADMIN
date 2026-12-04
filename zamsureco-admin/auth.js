@@ -14,7 +14,7 @@
 (function () {
   const SUPABASE_URL = 'https://zrnvivattocqvxlxzsld.supabase.co';
   const SUPABASE_ANON_KEY = 'sb_publishable_PUfegf_zyb5B_gVas_SLyw_mto9NFGF';
-  const LOGIN_PAGE = 'index.html';   // your login page
+  const LOGIN_PAGE = 'admin_login.html';   // the staff login page
 
   const authClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
   const goLogin = () => location.replace(LOGIN_PAGE);

@@ -14,7 +14,7 @@
 
     (async () => {
       await _supabase.auth.signOut();
-      window.location.href = 'admin_login.html';
+      window.location.replace('admin_login.html');
     })();
   </script>
 </body>

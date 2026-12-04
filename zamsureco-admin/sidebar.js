@@ -588,16 +588,21 @@
         e.preventDefault();
         try { sessionStorage.removeItem("sb_user"); } catch (err) {}
 
-        const client = findClient();
+        // auth.js signs out and clears the saved login even if the network fails
+        if (typeof window.adminSignOut === "function") { await window.adminSignOut(); return; }
 
+        const client = findClient();
         if (client && client.auth) {
           try {
             await client.auth.signOut();
           } catch (err) {
             console.error("Logout error:", err);
+            try { await client.auth.signOut({ scope: "local" }); } catch (e2) {}
           }
         }
+        try { Object.keys(localStorage).forEach(k => { if (k.startsWith("sb-")) localStorage.removeItem(k); }); } catch (err) {}
 
+        // replace(): the login page takes this page's place in the history
         window.location.replace("admin_login.html");
       });
     }
