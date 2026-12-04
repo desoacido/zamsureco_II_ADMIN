@@ -104,7 +104,6 @@
               <option value="">General</option>
               <option value="New Connection">New Connection</option>
               <option value="Reconnection">Reconnection</option>
-              <option value="Transfer of Connection">Transfer of Connection</option>
             </select>
           </div>
           <div>
@@ -145,7 +144,8 @@
     const SUPABASE_ANON_KEY = 'sb_publishable_PUfegf_zyb5B_gVas_SLyw_mto9NFGF';
     const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-    const CATEGORIES = ['New Connection', 'Reconnection', 'Transfer of Connection'];
+    // Transfer of Connection is hidden because ZAMSURECO II does not offer it yet.
+    const CATEGORIES = ['New Connection', 'Reconnection'];
     const CAT_STYLE = {
       'New Connection': 'bg-gold-100 text-gold-700',
       'Reconnection': 'bg-brand-100 text-brand-800',

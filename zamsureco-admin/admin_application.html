@@ -743,8 +743,16 @@ const STATUS_LABEL = { 'Inspection Failed': 'Disapproved' };
       return a.status === filter;
     }
 
+    // Transfer of Connection is hidden because ZAMSURECO II does not offer it yet.
+    // The tab still shows while an old transfer request is unfinished, so staff can close it.
+    // Set this to true to show the tab again.
+    const TRANSFER_ENABLED = false;
+
     function renderTypeTabs() {
-      document.getElementById('typeTabs').innerHTML = Object.entries(TYPES).map(([key, t]) => {
+      document.getElementById('typeTabs').innerHTML = Object.entries(TYPES).filter(([key, t]) =>
+        key !== 'transfer' || TRANSFER_ENABLED || currentType === 'transfer' ||
+        applications.some(a => t.match(a) && isActive(a))
+      ).map(([key, t]) => {
         const n = applications.filter(a => t.match(a) && isActive(a)).length;
         return `<button type="button" class="type-tab ${currentType === key ? 'active' : ''}" data-type="${key}">
             ${t.tab}<span class="count ${n ? '' : 'zero'}" title="Needs action">${n}</span>
