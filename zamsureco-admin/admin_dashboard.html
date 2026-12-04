@@ -10,6 +10,9 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<!-- Clusters dense poles so they do not cover other pins -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
+<script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
 <style>
   .kpi { transition: border-color .15s, box-shadow .15s; }
   .kpi:hover { border-color: #94A2EA; box-shadow: 0 2px 10px rgba(11, 21, 85, 0.06); }
@@ -40,49 +43,104 @@
   .map-container {
     position: relative;
     flex: 1 1 auto;
-    min-height: 0;
+    min-height: 420px;
   }
-  #dashMap {
-    width: 100%;
-    height: 100%;
-    z-index: 0;
-    border-radius: 8px;
-  }
+  #dashMap { position: absolute; inset: 0; z-index: 0; }
 
-  /* ===== Overlay KPI dock at the BOTTOM of the map ===== */
-  .kpi-overlay {
-    position: absolute;
-    bottom: 12px;
-    left: 12px;
-    right: 12px;
-    z-index: 400;
-    pointer-events: none;
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 8px;
+  /* ===== Map-first layout: big map + side panel ===== */
+  .dash-wrap { flex: 1; min-height: 0; display: flex; gap: 12px; flex-wrap: wrap; }
+  .map-panel {
+    flex: 999 1 560px; min-width: 0; display: flex;
+    background: #fff; border: 1px solid #DDE3EC; border-radius: 10px; overflow: hidden;
   }
-  .kpi-overlay > * { pointer-events: auto; }
+  .side-panel {
+    flex: 1 1 280px; max-width: 340px; min-height: 0; overflow-y: auto;
+    background: #fff; border: 1px solid #DDE3EC; border-radius: 10px;
+  }
+  @media (max-width: 1000px) { .side-panel { max-width: none; } }
+
+  .map-toolbar {
+    position: absolute; top: 10px; left: 56px; right: 10px; z-index: 500;
+    display: flex; gap: 6px; flex-wrap: wrap; align-items: center; pointer-events: none;
+  }
+  .map-toolbar > * { pointer-events: auto; }
+  .layer-btn {
+    display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 8px;
+    font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap;
+    background: #fff; color: var(--c); border: 1.5px solid var(--c);
+    box-shadow: 0 2px 6px rgba(11, 21, 85, 0.12); transition: background .12s, color .12s;
+  }
+  .layer-btn svg { width: 14px; height: 14px; }
+  .layer-btn.is-on { background: var(--c); color: #fff; }
+  .layer-btn:not(.is-on) .count-badge { background: var(--c); color: #fff; }
+
+  .map-legend {
+    position: absolute; left: 10px; bottom: 10px; z-index: 500; max-width: calc(100% - 20px);
+    display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center;
+    background: rgba(255, 255, 255, 0.95); border: 1px solid #DDE3EC; border-radius: 8px;
+    padding: 6px 10px; font-size: 11px; font-weight: 600; color: #4A5568;
+  }
+  .map-legend .lg { display: inline-flex; align-items: center; gap: 5px; }
+  .map-legend .lg-dot { width: 8px; height: 8px; border-radius: 50%; }
+  .map-legend .lg-pin { width: 9px; height: 9px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); }
+
+  .panel-sec { padding: 14px 16px; border-bottom: 1px solid #DDE3EC; }
+  .panel-head {
+    display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;
+    font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #4A5568;
+  }
+  .panel-link {
+    font-size: 12px; font-weight: 600; letter-spacing: 0; text-transform: none; color: #0D2E63;
+    background: none; border: 0; padding: 4px 0; cursor: pointer;
+  }
+  .panel-link:hover { text-decoration: underline; }
+  .stat-row {
+    display: flex; justify-content: space-between; align-items: baseline; gap: 8px;
+    padding: 6px 8px; margin: 0 -8px; border-radius: 6px; font-size: 13px; color: #4A5568;
+  }
+  .stat-row:hover { background: #F3F5FD; }
+  .stat-row b { font-size: 18px; font-weight: 700; color: #0B1555; font-variant-numeric: tabular-nums; }
+  .stat-row small { font-size: 11px; color: #6B7280; font-variant-numeric: tabular-nums; }
+  .stat-row b.warn { color: #A33B34; }
+  .att-item {
+    display: flex; gap: 8px; width: calc(100% + 16px); margin: 0 -8px; padding: 7px 8px;
+    border: 0; background: none; border-radius: 6px; text-align: left; cursor: pointer;
+  }
+  .att-item:hover { background: #F3F5FD; }
+  .att-dot { width: 8px; height: 8px; border-radius: 50%; margin-top: 5px; flex-shrink: 0; }
+  .att-title { display: block; font-size: 13px; font-weight: 600; color: #0B1555; }
+  .att-sub { display: block; font-size: 11.5px; color: #6B7280; }
+  .att-empty { font-size: 12.5px; color: #6B7280; padding: 4px 0; }
+  .panel-foot { padding: 12px 16px; font-size: 12.5px; color: #4A5568; }
+  .panel-foot a { display: flex; justify-content: space-between; gap: 8px; }
+  .panel-foot a:hover { color: #0B1555; }
+
+  /* ===== KPI row above the map (no longer covers the map) ===== */
+  .kpi-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 12px;
+    margin-bottom: 12px;
+    flex-shrink: 0;
+  }
 
   .kpi-card {
     position: relative;
     display: flex;
     align-items: center;
     gap: 10px;
-    background: rgba(255, 255, 255, 0.94);
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
+    background: #fff;
     border: 1px solid rgba(221, 227, 236, 0.9);
     border-left: 3px solid var(--accent, #0D2E63);
     border-radius: 10px;
-    box-shadow: 0 4px 16px rgba(11, 21, 85, 0.10);
+    box-shadow: 0 1px 3px rgba(11, 21, 85, 0.06);
     padding: 10px 12px;
     min-height: 58px;
     transition: border-color .15s, box-shadow .15s, transform .15s, background .15s;
     overflow: hidden;
   }
   .kpi-card:hover {
-    background: rgba(255, 255, 255, 1);
-    box-shadow: 0 8px 24px rgba(11, 21, 85, 0.16);
+    box-shadow: 0 6px 18px rgba(11, 21, 85, 0.12);
     transform: translateY(-2px);
   }
   .kpi-card::after {
@@ -149,19 +207,10 @@
     font-variant-numeric: tabular-nums;
   }
 
-  @media (max-width: 900px) {
-    .kpi-overlay { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  }
   @media (max-width: 520px) {
-    .kpi-overlay { grid-template-columns: 1fr; bottom: 10px; left: 10px; right: 10px; gap: 6px; }
     .kpi-card { min-height: 52px; padding: 8px 10px; }
     .kpi-card .kpi-value { font-size: 18px; }
-    .kpi-card .kpi-label { font-size: 9.5px; }
   }
-
-  .map-container .leaflet-bottom.leaflet-right { margin-bottom: 90px; }
-  @media (max-width: 900px) { .map-container .leaflet-bottom.leaflet-right { margin-bottom: 190px; } }
-  @media (max-width: 520px) { .map-container .leaflet-bottom.leaflet-right { margin-bottom: 300px; } }
 
   /* ===== Action buttons inside map header ===== */
   .action-btn {
@@ -179,7 +228,7 @@
     font-size: 11px; font-weight: 800; background: rgba(255, 255, 255, 0.28);
     color: #fff; font-variant-numeric: tabular-nums;
   }
-  .action-btn--schedule { background: #1E6B4A; }
+  .action-btn--schedule { background: #6B4FA3; }
   .action-btn--incidents { background: #A33B34; }
   .action-btn--applications { background: #0D2E63; }
 
@@ -200,6 +249,8 @@
     border-radius: 999px; white-space: nowrap;
   }
   .legend-pill .dot { width: 8px; height: 8px; border-radius: 999px; flex-shrink: 0; }
+  /* Pin-shaped legend marker = activity pins; round dot = poles */
+  .legend-pill .pin { width: 9px; height: 9px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); flex-shrink: 0; }
   .action-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 
   /* Chevron for the announcements toggle */
@@ -248,6 +299,23 @@
     display: block;
     overflow: visible;
   }
+  /* Small dot used for poles when zoomed out */
+  .pole-dot {
+    width: 12px; height: 12px; border-radius: 50%;
+    border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(11, 21, 85, 0.25);
+  }
+  /* Pole cluster bubble */
+  .pole-cluster {
+    position: relative; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    color: #fff; font: 700 11px/1 system-ui, sans-serif;
+    border: 3px solid rgba(255, 255, 255, 0.9);
+    box-shadow: 0 2px 6px rgba(11, 21, 85, 0.3);
+  }
+  .pole-cluster .warn {
+    position: absolute; top: -3px; right: -3px; width: 11px; height: 11px;
+    border-radius: 50%; background: #D97706; border: 2px solid #fff;
+  }
   .pole-badge {
     position: absolute;
     top: -2px;
@@ -284,7 +352,7 @@
         </button>
         <div>
           <h1 class="text-lg font-semibold text-ink-900 leading-tight">Dashboard</h1>
-          <p class="text-xs text-ink-700">What needs attention today — ZAMSURECO II</p>
+          <p class="text-xs text-ink-700">Service connections and incidents — ZAMSURECO II</p>
         </div>
       </div>
       <div class="hidden sm:flex items-center gap-4 text-sm text-ink-700">
@@ -295,146 +363,100 @@
 
     <!-- Main becomes a flex column; the map section stretches to fill -->
     <main class="flex-1 min-h-0 p-4 lg:p-6 flex flex-col">
-      <div class="flex-1 min-h-0 flex flex-col">
+      <div class="dash-wrap">
 
-        <!-- Map section with KPI cards overlaid at the bottom -->
-        <section class="bg-white border border-line rounded-lg overflow-hidden flex-1 flex flex-col min-h-0">
-          <header class="px-5 py-3 border-b border-line flex justify-between items-center flex-wrap gap-3 flex-shrink-0">
-            <div>
-              <h2 class="text-sm font-semibold text-ink-900 section-head">Activity map</h2>
-              <p class="text-xs text-ink-700 mt-0.5">Poles, scheduled work, recent incident reports, and recent applications</p>
-            </div>
+        <!-- Map (main focus) -->
+        <section class="map-panel" aria-label="Activity map">
+          <div class="map-container">
+            <div id="dashMap"></div>
 
-            <div class="flex items-center gap-3 flex-wrap">
-              <div class="action-bar">
-                <button id="openScheduleBtn" data-roles="admin,cdmr,technical" class="action-btn action-btn--schedule" title="View the scheduled work (PMES, papers, inspections, installations)">
-                  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
-                    <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
-                    <line x1="16" y1="2" x2="16" y2="6"/>
-                    <line x1="8" y1="2" x2="8" y2="6"/>
-                    <line x1="3" y1="10" x2="21" y2="10"/>
-                  </svg>
-                  <span>Schedule</span>
-                  <span id="scheduleCount" class="count-badge">–</span>
-                </button>
-
-                <button id="openIncidentsBtn" data-roles="admin,technical" class="action-btn action-btn--incidents" title="View recent incident reports from members">
-                  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-                  </svg>
-                  <span>Incidents</span>
-                  <span id="incidentsCount" class="count-badge">–</span>
-                </button>
-
-                <button id="openApplicationsBtn" data-roles="admin,cdmr" class="action-btn action-btn--applications" title="View recent service applications">
-                  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                  </svg>
-                  <span>Applications</span>
-                  <span id="applicationsCount" class="count-badge">–</span>
-                </button>
-              </div>
-
-              <div class="h-5 w-px bg-line hidden sm:block"></div>
-
-              <button id="togglePolesBtn" data-roles="admin,technical" class="map-style-btn is-on" title="Show/hide poles on the map">
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 2v20M5 8l7-4 7 4M5 16l7-4 7 4"/>
-                </svg>
-                <span>Poles</span>
+            <div class="map-toolbar">
+              <button type="button" id="toggleApplicationsBtn" data-roles="admin,cdmr" class="layer-btn is-on" style="--c:#0D2E63;" aria-pressed="true" title="Show/hide service applications">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>Applications
               </button>
-
-              <button id="toggleMapStyle" class="map-style-btn" title="Switch between street and satellite view">
-                <svg id="mapIcon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <button type="button" id="toggleIncidentsBtn" data-roles="admin,technical" class="layer-btn is-on" style="--c:#A33B34;" aria-pressed="true" title="Show/hide incident reports">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>Incidents
+              </button>
+              <button type="button" id="toggleScheduleBtn" data-roles="admin,cdmr,technical" class="layer-btn is-on" style="--c:#6B4FA3;" aria-pressed="true" title="Show/hide scheduled work">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>Schedule
+                <span id="scheduleCount" class="count-badge">–</span>
+              </button>
+              <button type="button" id="togglePolesBtn" data-roles="admin,technical" class="layer-btn is-on" style="--c:#3F7857;" aria-pressed="true" title="Show/hide poles">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 2v20M5 8l7-4 7 4M5 16l7-4 7 4"/></svg>Poles
+              </button>
+              <span style="flex:1"></span>
+              <button type="button" id="toggleMapStyle" class="map-style-btn" title="Switch between street and satellite view">
+                <svg id="mapIcon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
                   <path stroke-linecap="round" stroke-linejoin="round" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                 </svg>
                 <span id="mapStyleText">Satellite</span>
               </button>
             </div>
-          </header>
 
-          <div class="px-5 py-2 border-t border-line bg-paper-50 flex items-center gap-2 flex-wrap flex-shrink-0">
-            <span class="text-[11px] font-semibold uppercase tracking-wide text-ink-700 mr-1">Legend</span>
-            <span class="legend-pill" data-roles="admin,technical"><span class="dot" style="background:#3F7857;"></span>Energized pole</span>
-            <span class="legend-pill" data-roles="admin,technical"><span class="dot" style="background:#A33B34;"></span>Full pole</span>
-            <span class="legend-pill" data-roles="admin,technical"><span class="dot" style="background:#9CA3AF;"></span>Off pole</span>
-            <span class="h-4 w-px bg-line mx-1 hidden sm:block"></span>
-            <span class="legend-pill" data-roles="admin,cdmr,technical"><span class="dot" style="background:#3F7857;"></span>Schedule</span>
-            <span class="legend-pill" data-roles="admin,technical"><span class="dot" style="background:#A33B34;"></span>Incident</span>
-            <span class="legend-pill" data-roles="admin,cdmr"><span class="dot" style="background:#0D2E63;"></span>Application</span>
-          </div>
-
-          <!-- Map body stretches to fill the remaining card height -->
-          <div class="p-3 flex-1 min-h-0 flex flex-col">
-            <div class="map-container">
-              <div id="dashMap"></div>
-
-              <!-- KPI cards overlaid at the bottom of the map -->
-              <div class="kpi-overlay">
-                <!-- Applications needing action -->
-                <a href="admin_application.html?filter=active" data-roles="admin,cdmr" class="kpi-card" style="--accent:#0D2E63;">
-                  <span class="kpi-icon bg-brand-50 text-brand-700">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-                      <rect x="4" y="3" width="16" height="18" rx="2"/>
-                      <path d="M8 8h8M8 12h8M8 16h5"/>
-                    </svg>
-                  </span>
-                  <div class="kpi-text">
-                    <span class="kpi-label">Applications</span>
-                    <span class="kpi-value" id="kpiApplications">–</span>
-                  </div>
-                </a>
-
-                <!-- Open incident reports -->
-                <a href="admin_incidents.html" data-roles="admin,technical" class="kpi-card" style="--accent:#A33B34;">
-                  <span class="kpi-icon bg-gold-100 text-gold-700">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-                      <path d="M13 2L3 14h7l-1 8 11-14h-7l1-6z"/>
-                    </svg>
-                  </span>
-                  <div class="kpi-text">
-                    <span class="kpi-label">Incidents</span>
-                    <span class="kpi-value" id="kpiIncidents">–</span>
-                  </div>
-                </a>
-
-                <!-- Flagged for review -->
-                <a href="admin_application.html?filter=flagged" data-roles="admin,cdmr" class="kpi-card" style="--accent:#C28A1A;">
-                  <span class="kpi-icon bg-danger-100 text-danger-600">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-                      <path d="M4 21V4"/>
-                      <path d="M4 4h12l-2 4 2 4H4"/>
-                    </svg>
-                  </span>
-                  <div class="kpi-text">
-                    <span class="kpi-label">Flagged</span>
-                    <span class="kpi-value" id="kpiFlagged">–</span>
-                  </div>
-                </a>
-
-                <!-- Unpaid bills -->
-                <a href="admin_billing_upload.html?filter=unpaid" data-roles="admin,billing" class="kpi-card" style="--accent:#3F7857;">
-                  <span class="kpi-icon bg-brand-50 text-brand-700">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-                      <rect x="3" y="4" width="18" height="16" rx="2"/>
-                      <path d="M3 9h18"/>
-                      <path d="M8 14h2"/>
-                      <path d="M8 17h5"/>
-                    </svg>
-                  </span>
-                  <div class="kpi-text">
-                    <span class="kpi-label">Unpaid bills</span>
-                    <span class="kpi-value">
-                      <span id="kpiUnpaid">–</span>
-                      <span class="kpi-sub" id="kpiUnpaidTotal"></span>
-                    </span>
-                  </div>
-                </a>
-              </div>
-
+            <div class="map-legend">
+              <span class="lg" data-roles="admin,technical"><span class="lg-dot" style="background:#3F7857;"></span>Energized</span>
+              <span class="lg" data-roles="admin,technical" title="Energized but no free slots"><span class="lg-dot" style="background:#D97706;"></span>At capacity</span>
+              <span class="lg" data-roles="admin,technical"><span class="lg-dot" style="background:#9CA3AF;"></span>Off</span>
+              <span class="lg" data-roles="admin,cdmr"><span class="lg-pin" style="background:#0D2E63;"></span>Application</span>
+              <span class="lg" data-roles="admin,technical"><span class="lg-pin" style="background:#A33B34;"></span>Incident</span>
+              <span class="lg" data-roles="admin,cdmr,technical"><span class="lg-pin" style="background:#6B4FA3;"></span>Schedule</span>
+              <span class="lg">Faded pin = done</span>
             </div>
           </div>
         </section>
+
+        <!-- Side panel: overview of the two core features -->
+        <aside class="side-panel" aria-label="Overview">
+
+          <div class="panel-sec" data-roles="admin,cdmr">
+            <div class="panel-head">
+              <span>New service connection</span>
+              <button type="button" id="openApplicationsBtn" class="panel-link">View list</button>
+            </div>
+            <a class="stat-row" href="admin_application.html?filter=active">
+              <span>Pending</span>
+              <span><b id="kpiApplications">–</b> <small id="kpiApplicationsTotal"></small></span>
+            </a>
+            <a class="stat-row" href="admin_application.html?filter=flagged">
+              <span>Flagged for review</span>
+              <b id="kpiFlagged" class="warn">–</b>
+            </a>
+            <a class="stat-row" href="admin_poles.html" data-roles="admin,technical">
+              <span>Poles with free slots</span>
+              <b id="kpiFreePoles">–</b>
+            </a>
+          </div>
+
+          <div class="panel-sec" data-roles="admin,technical">
+            <div class="panel-head">
+              <span>Incident reporting</span>
+              <button type="button" id="openIncidentsBtn" class="panel-link">View list</button>
+            </div>
+            <a class="stat-row" href="admin_incidents.html">
+              <span>Unresolved</span>
+              <span><b id="kpiIncidents">–</b> <small id="kpiIncidentsTotal"></small></span>
+            </a>
+            <a class="stat-row" href="admin_incidents.html">
+              <span>Reported today</span>
+              <b id="kpiIncidentsToday">–</b>
+            </a>
+          </div>
+
+          <div class="panel-sec" data-roles="admin,cdmr,technical">
+            <div class="panel-head">
+              <span>Needs attention</span>
+              <button type="button" id="openScheduleBtn" class="panel-link">View schedule</button>
+            </div>
+            <div id="attentionList"><div class="att-empty">Loading…</div></div>
+          </div>
+
+          <div class="panel-foot" data-roles="admin,billing">
+            <a href="admin_billing_upload.html?filter=unpaid">
+              <span>Unpaid billing statements</span>
+              <span><b id="kpiUnpaid" class="text-ink-900">–</b> <span id="kpiUnpaidTotal" class="text-ink-700"></span></span>
+            </a>
+          </div>
+        </aside>
 
       </div>
     </main>
@@ -465,8 +487,8 @@
     <div class="bg-white rounded-lg border border-line shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col">
       <div class="px-5 py-3 border-b border-line flex justify-between items-center flex-shrink-0">
         <div>
-          <h3 class="text-sm font-semibold text-ink-900">Recent incident reports</h3>
-          <p class="text-xs text-ink-700 mt-0.5">Latest reports from members · click a row to view all</p>
+          <h3 class="text-sm font-semibold text-ink-900">All incident reports</h3>
+          <p class="text-xs text-ink-700 mt-0.5">Newest first · click a row to view all</p>
         </div>
         <div class="flex items-center gap-3">
           <a href="admin_incidents.html" class="text-xs font-medium text-brand-700 hover:text-brand-900">View all →</a>
@@ -500,8 +522,8 @@
     <div class="bg-white rounded-lg border border-line shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col">
       <div class="px-5 py-3 border-b border-line flex justify-between items-center flex-shrink-0">
         <div>
-          <h3 class="text-sm font-semibold text-ink-900">Recent applications</h3>
-          <p class="text-xs text-ink-700 mt-0.5">Latest service applications · click a row to open it</p>
+          <h3 class="text-sm font-semibold text-ink-900">All applications</h3>
+          <p class="text-xs text-ink-700 mt-0.5">Newest first · click a row to open it</p>
         </div>
         <div class="flex items-center gap-3">
           <a href="admin_application.html" class="text-xs font-medium text-brand-700 hover:text-brand-900">View all →</a>
@@ -595,7 +617,7 @@
     let polesVisible = true;
 
     const ICONS = {
-      schedule: `<div class="modern-pin" style="background:#3F7857;"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></div>`,
+      schedule: `<div class="modern-pin" style="background:#6B4FA3;"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></div>`,
       incident: `<div class="modern-pin" style="background:#A33B34;"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" /></svg></div>`,
       application: `<div class="modern-pin" style="background:#0D2E63;"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg></div>`
     };
@@ -605,7 +627,7 @@
        ============================================================ */
     function poleColor(p) {
       if (!p.is_energized) return '#9CA3AF';
-      if ((p.available_slots ?? 0) === 0) return '#A33B34';
+      if ((p.available_slots ?? 0) === 0) return '#D97706';
       return '#3F7857';
     }
 
@@ -619,7 +641,7 @@
       if (!energized) {
         badge = `<span class="pole-badge" style="background:#6B7280">&#x2715;</span>`;
       } else if (full) {
-        badge = `<span class="pole-badge" style="background:#A33B34">!</span>`;
+        badge = `<span class="pole-badge" style="background:#D97706">!</span>`;
       } else {
         badge = `<span class="pole-badge" style="background:#3F7857">&#x2713;</span>`;
       }
@@ -655,6 +677,59 @@
       });
     }
 
+    /* Small dot for zoomed-out view; full pole icon from POLE_DETAIL_ZOOM */
+    const POLE_DETAIL_ZOOM = 18;
+    let poleMarkers = [];
+    let allPoles = [];
+
+    function poleState(p) {
+      if (!p.is_energized) return 'off';
+      if ((p.available_slots ?? 0) === 0) return 'full';
+      return 'on';
+    }
+
+    function poleDotIcon(p) {
+      return L.divIcon({
+        html: `<div class="pole-dot" style="background:${poleColor(p)}"></div>`,
+        className: 'pole-icon-wrap',
+        iconSize: [12, 12],
+        iconAnchor: [6, 6],
+        tooltipAnchor: [0, -6],
+      });
+    }
+
+    function refreshPoleIcons() {
+      const detailed = dashMap.getZoom() >= POLE_DETAIL_ZOOM;
+      poleMarkers.forEach(m => {
+        if (m._detailed === detailed) return;
+        m.setIcon(detailed ? poleIcon(m.options.pole) : poleDotIcon(m.options.pole));
+        m._detailed = detailed;
+      });
+    }
+
+    function makePoleLayer() {
+      if (!L.markerClusterGroup) return L.layerGroup();   // fallback if the CDN fails
+      return L.markerClusterGroup({
+        maxClusterRadius: 45,
+        disableClusteringAtZoom: POLE_DETAIL_ZOOM,
+        showCoverageOnHover: false,
+        spiderfyOnMaxZoom: false,
+        chunkedLoading: true,
+        iconCreateFunction: (cluster) => {
+          const states = cluster.getAllChildMarkers().map(m => m.options.poleState);
+          const n = cluster.getChildCount();
+          const allOff = states.every(st => st === 'off');
+          const hasFull = states.includes('full');
+          const size = n < 10 ? 30 : n < 50 ? 36 : 42;
+          return L.divIcon({
+            html: `<div class="pole-cluster" style="width:${size}px;height:${size}px;background:${allOff ? '#9CA3AF' : '#3F7857'}">${n}${hasFull ? '<span class="warn" title="Has poles at capacity"></span>' : ''}</div>`,
+            className: 'pole-icon-wrap',
+            iconSize: [size, size],
+          });
+        },
+      });
+    }
+
     /* ============================================================
        Map init
        ============================================================ */
@@ -674,7 +749,8 @@
       streetLayer.addTo(dashMap);
 
       // Layer order: poles first (bottom), then schedule / incidents / applications
-      poleLayer = L.layerGroup().addTo(dashMap);
+      poleLayer = makePoleLayer().addTo(dashMap);
+      dashMap.on('zoomend', refreshPoleIcons);
       scheduleLayer = L.layerGroup().addTo(dashMap);
       incidentLayer = L.layerGroup().addTo(dashMap);
       applicationLayer = L.layerGroup().addTo(dashMap);
@@ -705,20 +781,40 @@
         polesVisible = !polesVisible;
         const btn = e.currentTarget;
         btn.classList.toggle('is-on', polesVisible);
+        btn.setAttribute('aria-pressed', String(polesVisible));
         if (polesVisible) poleLayer.addTo(dashMap);
         else dashMap.removeLayer(poleLayer);
       });
+
+      // Show/hide applications, incidents and schedule pins
+      const bindLayerToggle = (btnId, layer) => {
+        const btn = document.getElementById(btnId);
+        if (!btn) return;
+        btn.addEventListener('click', () => {
+          const on = !btn.classList.contains('is-on');
+          btn.classList.toggle('is-on', on);
+          btn.setAttribute('aria-pressed', String(on));
+          if (on) layer.addTo(dashMap); else dashMap.removeLayer(layer);
+        });
+      };
+      bindLayerToggle('toggleApplicationsBtn', applicationLayer);
+      bindLayerToggle('toggleIncidentsBtn', incidentLayer);
+      bindLayerToggle('toggleScheduleBtn', scheduleLayer);
+
+      // Remove the nearest-pole line when its popup closes
+      dashMap.on('popupclose', clearNearestLine);
     }
 
     function addPin(layer, lat, lng, type, tooltipHtml, popupHtml, href) {
       const customIcon = L.divIcon({
         html: ICONS[type], className: '', iconSize: [32, 32], iconAnchor: [16, 32], popupAnchor: [0, -32]
       });
-      const marker = L.marker([lat, lng], { icon: customIcon }).addTo(layer);
+      const marker = L.marker([lat, lng], { icon: customIcon, zIndexOffset: 1000 }).addTo(layer);
       marker.bindTooltip(tooltipHtml, { direction: 'top', className: 'custom-tooltip', opacity: 1, offset: [0, -36] });
       if (popupHtml) { marker.bindPopup(popupHtml); marker.on('click', () => marker.openPopup()); }
       if (href) { marker.on('click', () => { window.location.href = href; }); }
       allBounds.push([lat, lng]);
+      return marker;
     }
 
     function fitAllBounds() {
@@ -758,29 +854,122 @@
         available_slots: Number(p.available_slots ?? 0),
       }));
 
+      allPoles = poles;
+      setText('kpiFreePoles', poles.filter(p => p.is_energized && p.available_slots > 0).length.toLocaleString());
+
       poleLayer.clearLayers();
+      poleMarkers = [];
+      const detailed = dashMap.getZoom() >= POLE_DETAIL_ZOOM;
 
       poles.forEach(p => {
         const lat = p.latitude, lng = p.longitude;
         if (isNaN(lat) || isNaN(lng)) return;
 
         const marker = L.marker([lat, lng], {
-          icon: poleIcon(p),
+          icon: detailed ? poleIcon(p) : poleDotIcon(p),
           riseOnHover: true,
           keyboard: true,
           title: p.pole_code,
-        }).addTo(poleLayer);
+          pole: p,
+          poleState: poleState(p),
+        });
+        marker._detailed = detailed;
 
+        const state = poleState(p);
         marker.bindTooltip(
           `<b>${esc(p.pole_code)}</b><br>${esc(p.pole_type || '')}<br>` +
-          `${p.is_energized ? 'Energized' : 'Non-energized'} · ${p.available_slots ?? 0} slot(s)`,
+          `${state === 'off' ? 'Non-energized' : state === 'full' ? 'Energized · at capacity' : 'Energized'} · ${p.available_slots ?? 0} slot(s)`,
           { direction: 'top', offset: [0, -8] }
         );
 
+        poleMarkers.push(marker);
         allBounds.push([lat, lng]);
       });
 
+      if (poleLayer.addLayers) poleLayer.addLayers(poleMarkers);
+      else poleMarkers.forEach(m => poleLayer.addLayer(m));
+
       fitAllBounds();
+    }
+
+    /* ============================================================
+       Nearest pole for an application (the "location-based" part)
+       ============================================================ */
+    let nearestLine = null;
+    function clearNearestLine() {
+      if (nearestLine) { dashMap.removeLayer(nearestLine); nearestLine = null; }
+    }
+
+    function findNearestPole(r, loc) {
+      if (!allPoles.length) return null;
+      let pole = r.nearest_pole ? allPoles.find(p => p.pole_code === r.nearest_pole) : null;
+      if (!pole) {
+        const here = { latitude: loc.lat, longitude: loc.lng };
+        let best = Infinity;
+        allPoles.forEach(p => { const d = distanceM(here, p); if (d < best) { best = d; pole = p; } });
+      }
+      return pole;
+    }
+
+    function showNearestPole(r, loc, marker) {
+      clearNearestLine();
+      const name = r.consumer_name || r.full_name || r.name || r.applicant_name || 'Applicant';
+      const type = r.application_type || r.type || r.service_type || 'Application';
+      const pole = findNearestPole(r, loc);
+
+      let poleHtml = '<span style="color:#6B7280">Pole data not available</span>';
+      if (pole) {
+        const d = Math.round(distanceM({ latitude: loc.lat, longitude: loc.lng }, pole));
+        const st = poleState(pole);
+        const stText = st === 'off' ? 'Pole is not energized'
+          : st === 'full' ? 'At capacity — no free slot'
+          : `${pole.available_slots} slot(s) free`;
+        const stColor = st === 'on' ? '#3F7857' : st === 'full' ? '#B45309' : '#6B7280';
+        poleHtml = `Nearest pole <b>${esc(pole.pole_code)}</b> · ${d.toLocaleString()} m<br>` +
+                   `<span style="color:${stColor};font-weight:600">${stText}</span>`;
+      }
+
+      marker.unbindPopup();
+      marker.bindPopup(
+        `<div style="font-size:12px;line-height:1.55;min-width:190px">` +
+        `<b style="font-size:13px">${esc(name)}</b><br>` +
+        `<span style="color:#4A5568">${esc(type)} · ${esc(r.status || 'Pending')}</span><br>` +
+        `${poleHtml}<br>` +
+        `<a href="admin_application.html?open=${encodeURIComponent(r.id)}" style="font-weight:600">Open application →</a></div>`
+      ).openPopup();
+
+      // Draw the line AFTER opening the popup (opening closes the old one and clears its line)
+      if (pole) {
+        nearestLine = L.polyline([[loc.lat, loc.lng], [pole.latitude, pole.longitude]], {
+          color: '#0D2E63', weight: 2.5, dashArray: '6 6', interactive: false,
+        }).addTo(dashMap);
+      }
+    }
+
+    /* ============================================================
+       "Needs attention" list in the side panel
+       ============================================================ */
+    const attention = { incidents: [], schedule: [], flagged: [] };
+
+    function renderAttention() {
+      const box = document.getElementById('attentionList');
+      if (!box) return;
+      const items = [...attention.incidents, ...attention.schedule, ...attention.flagged];
+      if (!items.length) {
+        box.innerHTML = '<div class="att-empty">Nothing urgent right now.</div>';
+        return;
+      }
+      box.innerHTML = items.map((it, i) => `
+        <button type="button" class="att-item" data-i="${i}" title="Show on map">
+          <span class="att-dot" style="background:${it.color}"></span>
+          <span><span class="att-title">${esc(it.title)}</span><span class="att-sub">${esc(it.sub || '')}</span></span>
+        </button>`).join('');
+      box.querySelectorAll('.att-item').forEach(btn => btn.addEventListener('click', () => {
+        const it = items[Number(btn.dataset.i)];
+        const lat = Number(it.lat), lng = Number(it.lng);
+        if (it.lat != null && it.lng != null && !isNaN(lat) && !isNaN(lng)) dashMap.flyTo([lat, lng], 18);
+        else if (it.href) location.href = it.href;
+      }));
     }
 
     // Same flag rule as the Applications page: marked in the database, or another ongoing
@@ -800,11 +989,21 @@
 
     async function loadFlagged() {
       const { data, error } = await _supabase.from('service_applications')
-        .select('id, status, application_type, user_id, latitude, longitude, is_flagged, flag_reviewed')
+        .select('id, consumer_name, status, application_type, user_id, latitude, longitude, is_flagged, flag_reviewed')
         .order('created_at', { ascending: false });
       if (error) { console.error(error.message); setText('kpiFlagged', 'N/A'); return; }
       const list = flaggedApps(data || []);
       setText('kpiFlagged', list.length.toLocaleString());
+      if (canSee('admin,cdmr')) {
+        attention.flagged = list.slice(0, 3).map(a => ({
+          color: '#C28A1A',
+          title: `Flagged: ${a.consumer_name || 'Application'}`,
+          sub: `${a.application_type || 'Application'} · needs review`,
+          lat: a.latitude, lng: a.longitude,
+          href: `admin_application.html?open=${encodeURIComponent(a.id)}`,
+        }));
+        renderAttention();
+      }
       // Open the tab that has a flagged application
       const link = document.getElementById('kpiFlagged').closest('a');
       if (link && list.length) {
@@ -892,6 +1091,16 @@
       events.sort((x, y) => x.when - y.when);
 
       setText('scheduleCount', String(events.length));
+      attention.schedule = events.filter(e => e.when < startTomorrow).slice(0, 4).map(e => {
+        const loc = extractLatLng(e.app);
+        return {
+          color: '#6B4FA3',
+          title: `${e.step.label}: ${e.app.consumer_name || '—'}`,
+          sub: e.when < startToday ? 'Date passed — update the step' : `Today, ${fmtTime(e.when)}`,
+          lat: loc && loc.lat, lng: loc && loc.lng, href: e.href,
+        };
+      });
+      renderAttention();
 
       if (scheduleLayer) scheduleLayer.clearLayers();
       events.forEach(e => {
@@ -1039,22 +1248,40 @@
     }
 
     // ---------- 4. Recent activity ----------
-    async function loadRecent(table, bodyId, rowFn, pinLayer, pinType, pinLabel, countId) {
+    // Loads ALL records. Badge = exact total; items already done are faded on the map.
+    async function loadRecent(table, bodyId, rowFn, pinLayer, pinType, pinLabel, countId, doneList) {
       const body = document.getElementById(bodyId);
-      const { data, error } = await _supabase.from(table).select('*').order('created_at', { ascending: false }).limit(20);
+      const { data, error, count: total } = await _supabase.from(table).select('*', { count: 'exact' })
+        .order('created_at', { ascending: false })
+        .limit(500);
 
       if (error) {
         body.innerHTML = `<tr><td colspan="4" class="px-5 py-6 text-center text-ink-700">Unable to load data.</td></tr>`;
-        if (countId) setText(countId, '–');
+        if (countId) setText(countId, '');
         return;
       }
       if (!data || data.length === 0) {
         body.innerHTML = `<tr><td colspan="4" class="px-5 py-6 text-center text-ink-700">No records yet.</td></tr>`;
-        if (countId) setText(countId, '0');
+        if (countId) setText(countId, 'of 0 total');
         return;
       }
       body.innerHTML = data.map(rowFn).join('');
-      if (countId) setText(countId, String(data.length));
+      if (countId) setText(countId, `of ${(total ?? data.length).toLocaleString()} total`);
+
+      if (table === 'incident_reports') {
+        const startToday = new Date(); startToday.setHours(0, 0, 0, 0);
+        setText('kpiIncidentsToday', data.filter(r => new Date(r.created_at) >= startToday).length.toLocaleString());
+        attention.incidents = data.filter(r => !doneList.includes(r.status)).slice(0, 4).map(r => {
+          const loc = extractLatLng(r);
+          return {
+            color: '#A33B34',
+            title: r.title || r.type || r.category || 'Incident report',
+            sub: `Reported ${fmtDate(r.created_at)} · ${r.status || 'Pending'}`,
+            lat: loc && loc.lat, lng: loc && loc.lng, href: 'admin_incidents.html',
+          };
+        });
+        renderAttention();
+      }
 
       if (pinLayer) {
         pinLayer.clearLayers();
@@ -1062,11 +1289,12 @@
           const loc = extractLatLng(r);
           if (!loc) return;
           const name = r.consumer_name || r.full_name || r.name || r.applicant_name || r.title || r.type || r.reference_no || r.ticket_id || 'Record';
-          const tooltip = `<b>${esc(pinLabel)}</b><br>${esc(name)}<br>${fmtDate(r.created_at)}<br><span style="color:#4A5568;font-size:11px;">📍 ${loc.lat.toFixed(5)}, ${loc.lng.toFixed(5)}</span>`;
-          let href = null;
-          if (table === 'service_applications' && r.id) href = `admin_application.html?open=${encodeURIComponent(r.id)}`;
-          if (table === 'incident_reports') href = 'admin_incidents.html';
-          addPin(pinLayer, loc.lat, loc.lng, pinType, tooltip, null, href);
+          const tooltip = `<b>${esc(pinLabel)}</b> · ${esc(r.status || 'Pending')}<br>${esc(name)}<br>${fmtDate(r.created_at)}<br><span style="color:#4A5568;font-size:11px;">📍 ${loc.lat.toFixed(5)}, ${loc.lng.toFixed(5)}</span>`;
+          // Incidents open their page; applications show the nearest pole first
+          const href = table === 'incident_reports' ? 'admin_incidents.html' : null;
+          const m = addPin(pinLayer, loc.lat, loc.lng, pinType, tooltip, null, href);
+          if (doneList.includes(r.status)) m.setOpacity(0.45).setZIndexOffset(500);
+          if (table === 'service_applications') m.on('click', () => showNearestPole(r, loc, m));
         });
       }
     }
@@ -1149,11 +1377,11 @@
       if (canSee('admin,technical')) loadPoles();                       // poles first
       if (canSee('admin,cdmr,technical')) loadSchedule().then(() => fitAllBounds());
       if (canSee('admin,technical')) {
-        loadRecent('incident_reports', 'recentIncidents', incidentRow, incidentLayer, 'incident', 'Incident', 'incidentsCount')
+        loadRecent('incident_reports', 'recentIncidents', incidentRow, incidentLayer, 'incident', 'Incident', 'kpiIncidentsTotal', INCIDENT_DONE)
           .then(() => fitAllBounds());
       }
       if (canSee('admin,cdmr')) {
-        loadRecent('service_applications', 'recentApplications', applicationRow, applicationLayer, 'application', 'Application', 'applicationsCount')
+        loadRecent('service_applications', 'recentApplications', applicationRow, applicationLayer, 'application', 'Application', 'kpiApplicationsTotal', APP_DONE)
           .then(() => fitAllBounds());
       }
     })();
