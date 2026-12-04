@@ -159,18 +159,18 @@
 
     <!-- ===== Navbar ===== -->
     <nav class="bg-white border-b border-line px-6 h-16 flex justify-between items-center flex-shrink-0">
-      <div class="flex items-center gap-4">
+      <div class="flex items-center gap-4 min-w-0">
         <button class="hamburger-btn" id="sidebarToggle" aria-label="Toggle navigation menu">
           <span class="bar"></span>
           <span class="bar"></span>
           <span class="bar"></span>
         </button>
-        <div>
+        <div class="min-w-0">
           <h1 class="text-lg font-semibold text-ink-900 leading-tight">Field Personnel</h1>
-          <p class="text-xs text-ink-700">House wiring inspectors, technical teams for installation, and linemen who respond in the field</p>
+          <p class="text-xs text-ink-700 truncate">Inspectors, technical teams and linemen</p>
         </div>
       </div>
-      <button id="addBtn" class="btn-primary">
+      <button id="addBtn" class="btn-primary flex-shrink-0 ml-3">
         <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
         Add personnel
       </button>
