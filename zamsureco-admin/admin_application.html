@@ -427,6 +427,19 @@
     // Only one PMES venue, so it is the default for every schedule
     const DEFAULT_PMES_VENUE = 'ZAMSURECO Main Office';
 
+// Reasons the engineer can pick when an inspection is disapproved
+const DISAPPROVAL_REASONS = [
+  'Obstruction / Line Clearance Issue (e.g., dense tree branches or roof blocking the service drop path)',
+  'Excessive Service Drop Distance (distance from assigned pole exceeds standard span / needs intermediate support)',
+  'Improper Meter Base / Attachment Location (inaccessible, wrong height, or unsafe mounting spot)',
+  'Substandard / Unsafe Service Entrance Wiring (incorrect wire size, exposed wiring, or missing proper grounding)',
+  'Premises / Structure Not Yet Ready (ongoing construction or incomplete point of attachment)',
+  'Site Inaccessible / Applicant Absent (locked gate, no representative on-site during inspection)',
+  'Right-of-Way (ROW) / Property Line Issue (drop line crosses neighboring property without clearance/consent)',
+  'Other (Specify in Remarks)',
+];
+// What is shown on screen for a status whose saved name is different
+const STATUS_LABEL = { 'Inspection Failed': 'Disapproved' };
     const NEXT_STEP = {
       'Pending':                'Set PMES schedule',
       'PMES Scheduled':         'Mark PMES attendance',
@@ -595,7 +608,7 @@
 
     function statusBadge(status) {
       const s = status || 'Pending';
-      return `<span class="badge" style="${STATUS_STYLE[s] || 'background:#EFEDE6;color:#2A4166'}">${escapeHtml(s)}</span>`;
+      return `<span class="badge" style="${STATUS_STYLE[s] || 'background:#EFEDE6;color:#2A4166'}">${escapeHtml(STATUS_LABEL[s] || s)}</span>`;
     }
 
     function toast(text, ok = true) {
@@ -1152,16 +1165,22 @@
             <p class="text-xs text-ink-700 mb-3">Once the applicant has fixed the findings, schedule a new inspection.</p>
             ${inspectionForm(app, false)}`);
 
-        case 'For Inspection':
+                case 'For Inspection':
           return actionCard('Record the inspection result', `
             <p class="text-sm text-ink-800 mb-3">Inspection: <b>${escapeHtml(fmtDate(app.inspection_schedule))}</b> · Engineer: <b>${escapeHtml(app.inspector_name || '—')}</b></p>
+            ${app.disapproval_reason ? `<p class="text-xs text-danger-600 mb-3">Previous disapproval: ${escapeHtml(app.disapproval_reason)}</p>` : ''}
+            <label class="text-xs font-medium text-ink-700" for="inspReason">Reason for disapproval <span class="font-normal text-ink-700/70">(only if disapproved)</span></label>
+            <select id="inspReason" class="field mt-1 mb-3">
+              <option value="">Select a reason…</option>
+              ${DISAPPROVAL_REASONS.map(r => `<option value="${escapeHtml(r)}">${escapeHtml(r)}</option>`).join('')}
+            </select>
             <label class="text-xs font-medium text-ink-700">Engineer's remarks / findings</label>
-            <textarea id="inspRemarks" rows="2" class="field mt-1" placeholder="Required if failed">${escapeHtml(app.inspection_remarks || '')}</textarea>
+            <textarea id="inspRemarks" rows="2" class="field mt-1" placeholder="Required if the reason is Other">${escapeHtml(app.inspection_remarks || '')}</textarea>
             <div class="flex gap-2 flex-wrap mt-3">
-              <button class="btn-ok" onclick="actInspectionPassed()">Passed → For payment</button>
-              <button class="btn-danger" onclick="actInspectionFailed()">Failed</button>
+              <button class="btn-ok" onclick="actInspectionPassed()">Approved → For payment</button>
+              <button class="btn-danger" onclick="actInspectionFailed()">Disapproved</button>
             </div>
-            <p class="text-xs text-ink-700/70 mt-2">When passed, one service slot on ${escapeHtml(app.nearest_pole || 'the nearest pole')} is reserved.</p>`);
+            <p class="text-xs text-ink-700/70 mt-2">When approved, one service slot on ${escapeHtml(app.nearest_pole || 'the nearest pole')} is reserved.</p>`);
 
         case 'For Payment':
           return actionCard('Record the service invoice', `
@@ -1675,16 +1694,20 @@
       if (current.pmes_schedule && new Date(date) < new Date(current.pmes_schedule)) { toast('The inspection schedule must not be earlier than the PMES schedule.', false); return; }
       updateApp({ inspection_schedule: fromLocalInput(date), inspector_name: name, inspection_remarks: null, status: 'For Inspection' }, 'Inspection scheduled.');
     }
-    function actInspectionPassed() {
+        function actInspectionPassed() {
       if (notYet(current.inspection_schedule, 'inspection')) return;
-      updateApp({ inspection_remarks: val('inspRemarks') || null, status: 'For Payment', passed_at: new Date().toISOString() },
-        'Inspection passed. A pole slot was reserved and the applicant was told to pay at the cashier.');
+      updateApp({ inspection_remarks: val('inspRemarks') || null, status: 'For Payment', passed_at: new Date().toISOString(), disapproval_reason: null },
+        'Inspection approved. A pole slot was reserved and the applicant was told to pay at the cashier.');
     }
-    function actInspectionFailed() {
+        function actInspectionFailed() {
       if (notYet(current.inspection_schedule, 'inspection')) return;
+      const reason = val('inspReason');
       const remarks = val('inspRemarks');
-      if (!remarks) { toast("Please write the engineer's findings.", false); return; }
-      updateApp({ inspection_remarks: remarks, status: 'Inspection Failed' }, 'Inspection marked as failed.');
+      if (!reason) { inlineNotice('Please select the reason for disapproval.'); return; }
+      if (reason.startsWith('Other') && !remarks) { inlineNotice('Please explain the reason in the remarks when you choose "Other".'); return; }
+      updateApp({ disapproval_reason: reason, inspection_remarks: remarks || null, status: 'Inspection Failed' },
+        'Inspection disapproved.',
+        ['Inspection disapproved', `Your inspection was disapproved. Reason: ${reason}.${remarks ? ' Remarks: ' + remarks : ''}`]);
     }
     async function actMarkPaid() {
       if (notYet(current.inspection_schedule, 'inspection')) return;
