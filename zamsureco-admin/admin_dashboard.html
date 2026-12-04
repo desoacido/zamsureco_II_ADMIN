@@ -1015,8 +1015,7 @@
       }));
     }
 
-    // Same flag rule as the Applications page: marked in the database, or another ongoing
-    // application within 20 meters or from the same account, and not yet reviewed
+    // Distance in meters between two points (used for the nearest pole)
     function distanceM(a, b) {
       if (a.latitude == null || a.longitude == null || b.latitude == null || b.longitude == null) return Infinity;
       const R = 6371000, toRad = d => d * Math.PI / 180;
@@ -1024,23 +1023,36 @@
       const h = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(a.latitude)) * Math.cos(toRad(b.latitude)) * Math.sin(dLng / 2) ** 2;
       return 2 * R * Math.asin(Math.sqrt(h));
     }
-    // Flag rules:
-    //  1. Duplicate: another ACTIVE application from the same account or within 20 m
-    //  2. Existing connection: a NEW connection request when the same account (or a spot
-    //     within 20 m) already has an Energized connection
+
+    // Flag rules — the SAME PERSON (same applicant name, or same account).
+    // The same location is fine (neighbors, family, units in one building).
+    //  1. Same person has 2+ active applications
+    //  2. A NEW connection from a person who already has an Energized connection
     //  3. Marked in the database (is_flagged)
     // An admin can clear the flag by marking it reviewed (flag_reviewed).
+    // Names are compared ignoring capital letters and extra spaces
+    // ("kyrra pinero" = "Kyrra  Pinero").
+    const normName = (n) => String(n || '').toLowerCase().replace(/\s+/g, ' ').trim();
+
     function flaggedApps(apps) {
       const isActive = a => !APP_DONE.includes(a.status || 'Pending');
       const isNewConn = a => a.application_type !== 'Reconnection' && a.application_type !== 'Transfer of Connection';
-      const related = (a, b) => b.id !== a.id && ((a.user_id && a.user_id === b.user_id) || distanceM(a, b) <= 20);
+      const samePerson = (a, b) => b.id !== a.id && (
+        (a.user_id && a.user_id === b.user_id) ||
+        (normName(a.consumer_name) !== '' && normName(a.consumer_name) === normName(b.consumer_name))
+      );
       const active = apps.filter(isActive);
       const energized = apps.filter(a => a.status === 'Energized');
 
       return active.filter(a => {
         if (a.flag_reviewed) return false;
-        if (active.some(b => related(a, b))) { a._flagReason = 'Duplicate: 2+ active applications'; return true; }
-        if (isNewConn(a) && energized.some(b => related(a, b))) { a._flagReason = 'Already has an energized connection'; return true; }
+        const others = active.filter(x => samePerson(a, x)).length;
+        if (others) {
+          a._flagReason = `Same name: ${others + 1} active applications`; return true;
+        }
+        if (isNewConn(a) && energized.some(x => samePerson(a, x))) {
+          a._flagReason = 'Same name already has an energized connection'; return true;
+        }
         if (a.is_flagged) { a._flagReason = 'Marked for review'; return true; }
         return false;
       });
@@ -1056,7 +1068,7 @@
       if (canSee('admin,cdmr')) {
         const seenNames = new Set();
         attention.flagged = list.filter(a => {
-          const key = (a.user_id || a.consumer_name || a.id || '').toString().toLowerCase();
+          const key = normName(a.consumer_name) || String(a.user_id || a.id);
           if (seenNames.has(key)) return false;
           seenNames.add(key);
           return true;
