@@ -1161,6 +1161,7 @@ const STATUS_LABEL = { 'Inspection Failed': 'Disapproved' };
 
         case 'Inspection Failed':
           return actionCard('Inspection failed: re-inspect or reject', `
+            ${app.disapproval_reason ? `<p class="text-sm font-semibold text-danger-600 mb-1">Reason: ${escapeHtml(app.disapproval_reason)}</p>` : ''}
             ${app.inspection_remarks ? `<p class="text-sm text-danger-600 mb-3">Engineer's findings: ${escapeHtml(app.inspection_remarks)}</p>` : ''}
             <p class="text-xs text-ink-700 mb-3">Once the applicant has fixed the findings, schedule a new inspection.</p>
             ${inspectionForm(app, false)}`);
