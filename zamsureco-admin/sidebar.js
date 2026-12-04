@@ -588,8 +588,7 @@
         e.preventDefault();
         try { sessionStorage.removeItem("sb_user"); } catch (err) {}
 
-        let client = window.supabaseClient || window._supabase || null;
-        if (!client && typeof _supabase !== "undefined") client = _supabase;
+        const client = findClient();
 
         if (client && client.auth) {
           try {
@@ -620,13 +619,35 @@
      also be set, because hiding a menu is not real security.
      Items without "roles" are open to every signed-in admin.
      ------------------------------------------------------------ */
-  async function applyRoleMenu() {
+  // The page's Supabase connection. Pages name it _supabase or supabaseClient;
+  // a page-level `const` is not on window, so look for both names directly.
+  let ownClient = null;
+  function findClient() {
     let client = window.supabaseClient || window._supabase || null;
     try { if (!client && typeof _supabase !== "undefined") client = _supabase; } catch (e) {}
+    try { if (!client && typeof supabaseClient !== "undefined") client = supabaseClient; } catch (e) {}
+    // Last resort: the menu makes its own connection (same project, same login)
+    if (!client && window.supabase && window.supabase.createClient) {
+      ownClient = ownClient || window.supabase.createClient(
+        "https://zrnvivattocqvxlxzsld.supabase.co", "sb_publishable_PUfegf_zyb5B_gVas_SLyw_mto9NFGF");
+      client = ownClient;
+    }
+    return client;
+  }
+
+  async function applyRoleMenu() {
+    const client = findClient();
     // Client not ready yet: try again shortly (up to about 6 seconds)
     if (!client) {
       applyRoleMenu.tries = (applyRoleMenu.tries || 0) + 1;
-      if (applyRoleMenu.tries < 20) setTimeout(applyRoleMenu, 300);
+      if (applyRoleMenu.tries < 20) { setTimeout(applyRoleMenu, 300); return; }
+      // Still no connection: hide every role-only link and leave (fail closed)
+      const items = NAV_GROUPS.flatMap(g => g.items);
+      document.querySelectorAll(".nav-link").forEach(a => {
+        const item = items.find(i => i.href === a.getAttribute("href"));
+        if (item && item.roles) a.remove();
+      });
+      document.querySelectorAll(".nav-group").forEach(g => { if (!g.querySelector(".nav-link")) g.remove(); });
       return;
     }
 
@@ -731,8 +752,7 @@
      Dashboard cards, so the numbers always match.
      ------------------------------------------------------------ */
   async function loadNavCounts() {
-    let client = window.supabaseClient || window._supabase || null;
-    try { if (!client && typeof _supabase !== "undefined") client = _supabase; } catch (e) {}
+    const client = findClient();
     if (!client) return;
 
     const items = NAV_GROUPS.flatMap(g => g.items).filter(i => i.count);

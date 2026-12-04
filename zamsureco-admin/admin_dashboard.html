@@ -205,6 +205,7 @@
   .bp-pill.sched { background: #FCEACB; color: #8A5A12; }
   .bp-pill.disconnected { background: #EBD0D0; color: #7A1F1F; }
   .bp-pill.settled { background: #D8EFD9; color: #1E5A2A; }
+  .bp-pill.muted { background: #EEF1F6; color: #4A5568; }
   .bp-card-foot {
     display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; flex-shrink: 0;
     padding: 10px 18px; border-top: 1px solid #DDE3EC; font-size: 12.5px; color: #6B7280;
@@ -500,7 +501,7 @@
       <div class="dash-wrap">
 
         <!-- Map (main focus) -->
-        <section class="map-panel" data-roles="admin,cdmr,technical,isd" aria-label="Activity map">
+        <section class="map-panel" data-roles="admin,cdmr,technical" aria-label="Activity map">
           <div class="map-container">
             <div id="dashMap"></div>
 
@@ -627,7 +628,84 @@
           </div>
         </section>
 
-        <aside class="side-panel" data-roles="admin,cdmr,technical,isd" aria-label="Overview">
+        <!-- ISD overview: ISD staff see this instead of the map -->
+        <section class="bill-panel isd-panel" data-roles="isd" aria-label="Member information overview">
+          <div class="bp-bar">
+            <div class="min-w-0">
+              <div class="bp-eyebrow">Member information</div>
+              <div class="bp-period"><span id="isdMonth">—</span><span class="bp-meta" id="isdMeta"></span></div>
+            </div>
+            <div class="bp-actions">
+              <a class="bp-btn" href="admin_inquiries.html">Manage FAQs</a>
+              <a class="bp-btn bp-btn-primary" href="admin_announcements.html">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                Post announcement
+              </a>
+            </div>
+          </div>
+
+          <div class="bp-kpis">
+            <a class="bp-kpi is-alert" href="admin_announcements.html">
+              <span class="bp-kpi-label">Interruptions happening now</span>
+              <span class="bp-kpi-value" id="iNow">–</span>
+              <span class="bp-kpi-sub" id="iNowSub">&nbsp;</span>
+            </a>
+            <a class="bp-kpi" href="admin_announcements.html">
+              <span class="bp-kpi-label">Upcoming interruptions</span>
+              <span class="bp-kpi-value" id="iNext">–</span>
+              <span class="bp-kpi-sub" id="iNextSub">&nbsp;</span>
+            </a>
+            <a class="bp-kpi" href="admin_announcements.html">
+              <span class="bp-kpi-label">Announcements this month</span>
+              <span class="bp-kpi-value" id="iMonth">–</span>
+              <span class="bp-kpi-sub" id="iMonthSub">&nbsp;</span>
+            </a>
+            <a class="bp-kpi" href="admin_inquiries.html">
+              <span class="bp-kpi-label">FAQs shown in the app</span>
+              <span class="bp-kpi-value" id="iFaq">–</span>
+              <span class="bp-kpi-sub" id="iFaqSub">&nbsp;</span>
+            </a>
+          </div>
+
+          <div class="bp-grid">
+            <div class="bp-card bp-main">
+              <div class="bp-card-head">
+                <h2 class="bp-title">Announcements</h2>
+                <div class="bp-seg isd-seg" role="tablist" aria-label="Show">
+                  <button type="button" role="tab" data-view="active">Now and upcoming <span class="bp-n warn" id="nActive">–</span></button>
+                  <button type="button" role="tab" data-view="recent">All posts <span class="bp-n" id="nRecent">–</span></button>
+                </div>
+              </div>
+              <div class="bp-table-wrap isd-table-wrap scroll-box">
+                <table class="bp-table">
+                  <thead id="isdHead"></thead>
+                  <tbody id="isdBody"><tr><td class="bp-empty">Loading…</td></tr></tbody>
+                </table>
+              </div>
+              <div class="bp-card-foot">
+                <span id="isdFootText"></span>
+                <a href="admin_announcements.html">Open Announcements →</a>
+              </div>
+            </div>
+
+            <div class="bp-side">
+              <div class="bp-card">
+                <h2 class="bp-title">Posts per month</h2>
+                <p class="bp-note">Announcements posted in the last 6 months</p>
+                <div id="isdMonths"><div class="bp-empty">Loading…</div></div>
+              </div>
+              <div class="bp-card">
+                <div class="bp-card-head bp-card-head--tight">
+                  <h2 class="bp-title">FAQs by service</h2>
+                  <a class="bp-link" href="admin_inquiries.html">Manage</a>
+                </div>
+                <div id="isdFaqs"><div class="bp-empty">Loading…</div></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <aside class="side-panel" data-roles="admin,cdmr,technical" aria-label="Overview">
 
           <div class="panel-sec" data-roles="admin,cdmr">
             <div class="panel-head">
@@ -1856,6 +1934,132 @@
       if (tr) window.location.href = 'admin_billing_upload.html?q=' + encodeURIComponent(tr.dataset.acct);
     });
 
+    // ---------- ISD overview (ISD staff) ----------
+    // Announcements (power interruptions and advisories) and the FAQs members see in the app.
+    const ISD_VIEW_KEY = 'isdDashView';
+    let isdViews = null;
+
+    async function loadIsdDashboard() {
+      const [ann, faq] = await Promise.all([
+        _supabase.from('announcements').select('id, title, category, created_at, start_time, end_time, affected_pole_codes').order('created_at', { ascending: false }),
+        _supabase.from('faqs').select('id, category, is_active'),
+      ]);
+      const now = new Date();
+      const plural = (n, w) => `${n.toLocaleString()} ${w}${n === 1 ? '' : 's'}`;
+      const ym = (d) => { const x = new Date(d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}`; };
+      const monthLabel = (k, opts) => { const [y, m] = k.split('-').map(Number); return new Date(y, m - 1, 1).toLocaleDateString('en-PH', opts); };
+      const fmtDT = (v) => { const d = v ? new Date(v) : null; return !d || isNaN(d) ? '—' : d.toLocaleString('en-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); };
+      const thisMonth = ym(now);
+      setText('isdMonth', monthLabel(thisMonth, { month: 'long', year: 'numeric' }));
+
+      // ----- FAQs -----
+      if (faq.error) { setText('iFaq', 'N/A'); document.getElementById('isdFaqs').innerHTML = '<div class="bp-empty">Unable to load.</div>'; }
+      else {
+        const faqs = (faq.data || []).filter(f => f.is_active !== false);
+        const noTopic = faqs.filter(f => !f.category).length;
+        setText('iFaq', faqs.length.toLocaleString());
+        setText('iFaqSub', noTopic ? `${noTopic} without a service topic` : 'All have a service topic');
+        const by = {};
+        faqs.forEach(f => { const k = f.category || 'No topic yet'; by[k] = (by[k] || 0) + 1; });
+        const max = Math.max(1, ...Object.values(by));
+        const order = ['New Connection', 'Reconnection', 'Transfer of Connection'];
+        const keys = [...order.filter(k => by[k]), ...Object.keys(by).filter(k => !order.includes(k)).sort()];
+        document.getElementById('isdFaqs').innerHTML = keys.length ? keys.map(k => `
+          <div class="bp-aging-row">
+            <span class="lbl">${esc(k)}</span>
+            <span class="bar"><span style="width:${(by[k] / max) * 100}%;background:${k === 'No topic yet' ? '#C28A1A' : '#0D2E63'}"></span></span>
+            <span class="amt">${by[k]}</span>
+          </div>`).join('') : '<div class="bp-empty">No FAQs in the app yet.</div>';
+      }
+
+      // ----- announcements -----
+      if (ann.error) {
+        ['iNow', 'iNext', 'iMonth'].forEach(id => setText(id, 'N/A'));
+        document.getElementById('isdBody').innerHTML = '<tr><td class="bp-empty">Unable to load announcements. Please refresh the page.</td></tr>';
+        document.getElementById('isdMonths').innerHTML = '<div class="bp-empty">Unable to load.</div>';
+        return;
+      }
+      const list = ann.data || [];
+      const state = (a) => {
+        const s = a.start_time ? new Date(a.start_time) : null, e = a.end_time ? new Date(a.end_time) : null;
+        if (!s && !e) return 'general';
+        if (e && e < now) return 'ended';
+        if (s && s > now) return 'upcoming';
+        return 'now';
+      };
+      const STATE = { now: ['overdue', 'Happening now'], upcoming: ['current', 'Upcoming'], ended: ['muted', 'Ended'], general: ['muted', 'General advisory'] };
+      const poles = (a) => Array.isArray(a.affected_pole_codes) ? a.affected_pole_codes.length : 0;
+      const nowList = list.filter(a => state(a) === 'now');
+      const nextList = list.filter(a => state(a) === 'upcoming').sort((a, b) => new Date(a.start_time) - new Date(b.start_time));
+      const monthList = list.filter(a => ym(a.created_at) === thisMonth);
+
+      setText('iNow', nowList.length.toLocaleString());
+      setText('iNowSub', nowList.length ? `${plural(nowList.reduce((t, a) => t + poles(a), 0), 'pole')} affected` : 'No interruption right now');
+      setText('iNext', nextList.length.toLocaleString());
+      setText('iNextSub', nextList.length ? `Next: ${fmtDT(nextList[0].start_time)}` : 'None scheduled');
+      setText('iMonth', monthList.length.toLocaleString());
+      setText('iMonthSub', `${plural(list.length, 'announcement')} in total`);
+      setText('isdMeta', list.length ? `Last posted ${fmtDate(list[0].created_at)}` : 'Nothing posted yet');
+
+      // Posts per month, last 6 months
+      const months = [];
+      for (let i = 5; i >= 0; i--) { const d = new Date(now.getFullYear(), now.getMonth() - i, 1); months.push(ym(d)); }
+      const per = months.map(k => ({ k, n: list.filter(a => ym(a.created_at) === k).length }));
+      const maxN = Math.max(1, ...per.map(p => p.n));
+      document.getElementById('isdMonths').innerHTML = per.map(p => `
+        <div class="bp-aging-row">
+          <span class="lbl">${monthLabel(p.k, { month: 'short', year: 'numeric' })}</span>
+          <span class="bar"><span style="width:${(p.n / maxN) * 100}%;background:#0D2E63"></span></span>
+          <span class="amt">${p.n}</span>
+        </div>`).join('');
+
+      // Table: two views
+      const schedule = (a) => a.start_time || a.end_time
+        ? `${fmtDT(a.start_time)}${a.end_time ? ' – ' + fmtDT(a.end_time) : ''}` : '—';
+      const row = (a) => {
+        const [cls, label] = STATE[state(a)];
+        return `<td><span class="acct-name">${esc(a.title || '—')}</span><span class="acct-no">${esc(a.category || '')}</span></td>
+          <td>${schedule(a)}</td><td class="num">${poles(a) ? plural(poles(a), 'pole') : '—'}</td>
+          <td>${fmtDate(a.created_at)}</td><td><span class="bp-pill ${cls}">${label}</span></td>`;
+      };
+      const head = '<th>Announcement</th><th>Schedule</th><th class="num">Area</th><th>Posted</th><th>Status</th>';
+      const active = [...nowList, ...nextList];
+      isdViews = {
+        active: { list: active, head, row, empty: 'No interruption happening now or scheduled.', foot: `${nowList.length} happening now · ${nextList.length} upcoming` },
+        recent: { list, head, row, empty: 'No announcements posted yet.', foot: plural(list.length, 'announcement') },
+      };
+      setText('nActive', active.length);
+      setText('nRecent', list.length);
+      let saved = null;
+      try { saved = localStorage.getItem(ISD_VIEW_KEY); } catch (e) {}
+      // Open "All posts" when nothing is happening or coming up
+      showIsdView(isdViews[saved] ? saved : (active.length ? 'active' : 'recent'));
+    }
+
+    function showIsdView(name) {
+      const v = isdViews && isdViews[name];
+      if (!v) return;
+      document.querySelectorAll('.isd-seg [data-view]').forEach(b => {
+        const on = b.dataset.view === name;
+        b.classList.toggle('is-active', on);
+        b.setAttribute('aria-selected', String(on));
+      });
+      document.getElementById('isdHead').innerHTML = `<tr>${v.head}</tr>`;
+      document.getElementById('isdBody').innerHTML = v.list.length
+        ? v.list.map(a => `<tr data-acct="1" title="Open Announcements">${v.row(a)}</tr>`).join('')
+        : `<tr><td class="bp-empty" colspan="5">${v.empty}</td></tr>`;
+      setText('isdFootText', v.foot);
+      document.querySelector('.isd-table-wrap').scrollTop = 0;
+      try { localStorage.setItem(ISD_VIEW_KEY, name); } catch (e) {}
+    }
+    document.querySelector('.isd-seg').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-view]');
+      if (b) showIsdView(b.dataset.view);
+    });
+    document.getElementById('isdBody').addEventListener('click', (e) => {
+      if (e.target.closest('tr[data-acct]')) window.location.href = 'admin_announcements.html';
+    });
+
     // ---------- Role-based view ----------
     // Shows only the cards, buttons and map pins that this admin's role may use.
     // Hiding is the first layer; the database rules (RLS) are still needed for real security.
@@ -1892,6 +2096,13 @@
         document.querySelector('.dash-wrap').classList.add('is-billing');
         loadBillingDashboard();
         return;   // the map and the other panels are hidden for Billing staff
+      }
+      if (dashRole === 'isd') {
+        setText('dashSubtitle', 'Announcements and member information — ZAMSURECO II');
+        document.querySelector('.isd-panel').classList.add('is-shown');
+        document.querySelector('.dash-wrap').classList.add('is-billing');
+        loadIsdDashboard();
+        return;   // the map and the other panels are not used by ISD
       }
       loadKpis();
       loadGrid();
