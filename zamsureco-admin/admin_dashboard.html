@@ -380,7 +380,7 @@
                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>Schedule
                 <span id="scheduleCount" class="count-badge">–</span>
               </button>
-              <button type="button" id="togglePolesBtn" data-roles="admin,technical" class="layer-btn is-on" style="--c:#3F7857;" aria-pressed="true" title="Show/hide poles">
+              <button type="button" id="togglePolesBtn" data-roles="admin,cdmr,technical" class="layer-btn is-on" style="--c:#3F7857;" aria-pressed="true" title="Show/hide poles">
                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 2v20M5 8l7-4 7 4M5 16l7-4 7 4"/></svg>Poles
               </button>
               <span style="flex:1"></span>
@@ -393,9 +393,9 @@
             </div>
 
             <div class="map-legend">
-              <span class="lg" data-roles="admin,technical"><span class="lg-dot" style="background:#3F7857;"></span>Energized</span>
-              <span class="lg" data-roles="admin,technical" title="Energized but no free slots"><span class="lg-dot" style="background:#A33B34;"></span>Full</span>
-              <span class="lg" data-roles="admin,technical"><span class="lg-dot" style="background:#9CA3AF;"></span>Non-energized</span>
+              <span class="lg" data-roles="admin,cdmr,technical"><span class="lg-dot" style="background:#3F7857;"></span>Energized</span>
+              <span class="lg" data-roles="admin,cdmr,technical" title="Energized but no free slots"><span class="lg-dot" style="background:#A33B34;"></span>Full</span>
+              <span class="lg" data-roles="admin,cdmr,technical"><span class="lg-dot" style="background:#9CA3AF;"></span>Non-energized</span>
               <span class="lg" data-roles="admin,cdmr"><span class="lg-pin" style="background:#0D2E63;"></span>Application</span>
               <span class="lg" data-roles="admin,technical"><span class="lg-pin" style="background:#A33B34;"></span>Incident</span>
               <span class="lg" data-roles="admin,cdmr,technical"><span class="lg-pin" style="background:#6B4FA3;"></span>Schedule</span>
@@ -424,6 +424,10 @@
               <span>Poles with free slots</span>
               <b id="kpiFreePoles">–</b>
             </a>
+            <div class="stat-row" data-roles="cdmr">
+              <span>Poles with free slots</span>
+              <b id="kpiFreePolesCdmr">–</b>
+            </div>
           </div>
 
           <div class="panel-sec" data-roles="admin,technical">
@@ -887,7 +891,9 @@
       }));
 
       allPoles = poles;
-      setText('kpiFreePoles', poles.filter(p => p.is_energized && p.available_slots > 0).length.toLocaleString());
+      const freePoles = poles.filter(p => p.is_energized && p.available_slots > 0).length.toLocaleString();
+      setText('kpiFreePoles', freePoles);
+      setText('kpiFreePolesCdmr', freePoles);
 
       poleLayer.clearLayers();
       poleMarkers = [];
@@ -1048,7 +1054,13 @@
       const list = flaggedApps(data || []);
       setText('kpiFlagged', list.length.toLocaleString());
       if (canSee('admin,cdmr')) {
-        attention.flagged = list.slice(0, 3).map(a => ({
+        const seenNames = new Set();
+        attention.flagged = list.filter(a => {
+          const key = (a.user_id || a.consumer_name || a.id || '').toString().toLowerCase();
+          if (seenNames.has(key)) return false;
+          seenNames.add(key);
+          return true;
+        }).slice(0, 3).map(a => ({
           color: '#C28A1A',
           title: `Flagged: ${a.consumer_name || 'Application'}`,
           sub: a._flagReason || 'Needs review',
@@ -1428,7 +1440,7 @@
       hideForRole();
       loadKpis();
       loadGrid();
-      if (canSee('admin,technical')) loadPoles();                       // poles first
+      if (canSee('admin,cdmr,technical')) loadPoles();   // CDMR needs poles for new connections                       // poles first
       if (canSee('admin,cdmr,technical')) loadSchedule().then(() => fitAllBounds());
       if (canSee('admin,technical')) {
         loadRecent('incident_reports', 'recentIncidents', incidentRow, incidentLayer, 'incident', 'Incident', 'kpiIncidentsTotal', INCIDENT_DONE)
