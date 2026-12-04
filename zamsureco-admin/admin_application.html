@@ -428,7 +428,7 @@
     // Only one PMES venue, so it is the default for every schedule
     const DEFAULT_PMES_VENUE = 'ZAMSURECO Main Office';
 
-// Reasons the engineer can pick when an inspection is disapproved
+// Reasons the house wiring inspector can pick when an inspection is disapproved
 const DISAPPROVAL_REASONS = [
   'Obstruction / Line Clearance Issue (e.g., dense tree branches or roof blocking the service drop path)',
   'Excessive Service Drop Distance (distance from assigned pole exceeds standard span / needs intermediate support)',
@@ -1171,20 +1171,20 @@ const STATUS_LABEL = { 'Inspection Failed': 'Disapproved' };
         case 'Inspection Failed':
           return actionCard('Inspection failed: re-inspect or reject', `
             ${app.disapproval_reason ? `<p class="text-sm font-semibold text-danger-600 mb-1">Reason: ${escapeHtml(app.disapproval_reason)}</p>` : ''}
-            ${app.inspection_remarks ? `<p class="text-sm text-danger-600 mb-3">Engineer's findings: ${escapeHtml(app.inspection_remarks)}</p>` : ''}
+            ${app.inspection_remarks ? `<p class="text-sm text-danger-600 mb-3">Inspector's findings: ${escapeHtml(app.inspection_remarks)}</p>` : ''}
             <p class="text-xs text-ink-700 mb-3">Once the applicant has fixed the findings, schedule a new inspection.</p>
             ${inspectionForm(app, false)}`);
 
                 case 'For Inspection':
           return actionCard('Record the inspection result', `
-            <p class="text-sm text-ink-800 mb-3">Inspection: <b>${escapeHtml(fmtDate(app.inspection_schedule))}</b> · Engineer: <b>${escapeHtml(app.inspector_name || '—')}</b></p>
+            <p class="text-sm text-ink-800 mb-3">Inspection: <b>${escapeHtml(fmtDate(app.inspection_schedule))}</b> · House Wiring Inspector: <b>${escapeHtml(app.inspector_name || '—')}</b></p>
             ${app.disapproval_reason ? `<p class="text-xs text-danger-600 mb-3">Previous disapproval: ${escapeHtml(app.disapproval_reason)}</p>` : ''}
             <label class="text-xs font-medium text-ink-700" for="inspReason">Reason for disapproval <span class="font-normal text-ink-700/70">(only if disapproved)</span></label>
             <select id="inspReason" class="field mt-1 mb-3">
               <option value="">Select a reason…</option>
               ${DISAPPROVAL_REASONS.map(r => `<option value="${escapeHtml(r)}">${escapeHtml(r)}</option>`).join('')}
             </select>
-            <label class="text-xs font-medium text-ink-700">Engineer's remarks / findings</label>
+            <label class="text-xs font-medium text-ink-700">Inspector's remarks / findings</label>
             <textarea id="inspRemarks" rows="2" class="field mt-1" placeholder="Required if the reason is Other">${escapeHtml(app.inspection_remarks || '')}</textarea>
             <div class="flex gap-2 flex-wrap mt-3">
               <button class="btn-ok" onclick="actInspectionPassed()">Approved → For payment</button>
@@ -1206,6 +1206,8 @@ const STATUS_LABEL = { 'Inspection Failed': 'Disapproved' };
           return actionCard('Schedule the installation', `
             <label class="text-xs font-medium text-ink-700">Installation date &amp; time</label>
             <input id="instDate" type="datetime-local" class="field mt-1" min="${nowLocalInput()}" value="${toLocalInput(app.installation_schedule)}">
+            <label class="text-xs font-medium text-ink-700 block mt-3">Assigned technical team</label>
+            <select id="instTeam" class="field mt-1" data-personnel="Technical Team" data-current="${escapeHtml(app.assigned_crew || '')}"></select>
             <button class="btn-primary mt-3" onclick="actSetInstallation()">Save installation schedule</button>`);
 
         case 'Installation Scheduled':
@@ -1327,7 +1329,7 @@ const STATUS_LABEL = { 'Inspection Failed': 'Disapproved' };
       return `
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div><label class="text-xs font-medium text-ink-700">Inspection date &amp; time</label><input id="inspDate" type="datetime-local" class="field mt-1" min="${nowLocalInput()}" value="${toLocalInput(app.inspection_schedule)}" ${disabled ? 'disabled' : ''}></div>
-          <div><label class="text-xs font-medium text-ink-700">Engineer</label><select id="inspName" class="field mt-1" data-personnel="Engineer" data-current="${escapeHtml(app.inspector_name || '')}" ${disabled ? 'disabled' : ''}></select></div>
+          <div><label class="text-xs font-medium text-ink-700">House Wiring Inspector</label><select id="inspName" class="field mt-1" data-personnel="Engineer" data-current="${escapeHtml(app.inspector_name || '')}" ${disabled ? 'disabled' : ''}></select></div>
         </div>
         <button class="btn-primary mt-3" onclick="actSetInspection()" ${disabled ? 'disabled' : ''}>Schedule inspection</button>`;
     }
@@ -1383,7 +1385,7 @@ const STATUS_LABEL = { 'Inspection Failed': 'Disapproved' };
         ['Paper submission', fmtDate(app.submission_schedule)],
         ['Inspection', app.inspection_schedule ? `${fmtDate(app.inspection_schedule)}${app.inspector_name ? ' · ' + app.inspector_name : ''}` : ''],
         ['Service invoice', app.or_number ? `Invoice ${app.or_number}${app.paid_at ? ' · ' + new Date(app.paid_at).toLocaleDateString('en-PH', { dateStyle: 'medium', timeZone: 'Asia/Manila' }) : ''}` : ''],
-        ['Installation', fmtDate(app.installation_schedule)],
+        ['Installation', app.installation_schedule ? `${fmtDate(app.installation_schedule)}${app.assigned_crew ? ' · ' + app.assigned_crew : ''}` : ''],
         ['Energized', fmtDate(app.installed_at)],
         ['Reconnection', app.reconnection_schedule ? `${fmtDate(app.reconnection_schedule)}${app.assigned_crew ? ' · ' + app.assigned_crew : ''}` : ''],
         ['Transfer', app.transfer_schedule ? `${fmtDate(app.transfer_schedule)}${app.assigned_crew ? ' · ' + app.assigned_crew : ''}` : ''],
@@ -1536,7 +1538,7 @@ const STATUS_LABEL = { 'Inspection Failed': 'Disapproved' };
       'PMES Completed':         ['PMES done', 'Your PMES attendance has been recorded.'],
       'Submission Scheduled':   ['Papers submission', 'Your submission schedule has been set. Bring your requirements to the office.'],
       'For Inspection':         ['For inspection', 'Your application is now for inspection.'],
-      'Inspection Failed':      ['Inspection failed', 'Your inspection did not pass. Check the engineer remarks in your application.'],
+      'Inspection Failed':      ['Inspection failed', 'Your inspection did not pass. Check the inspector remarks in your application.'],
       'For Payment':            ['For payment', 'Please pay at the cashier and keep the service invoice as your receipt. The CDMR office will record it next.'],
       'Paid':                   ['Payment received', 'Your payment has been recorded.'],
       'Installation Scheduled': ['Installation scheduled', 'Your installation schedule has been set.'],
@@ -1699,7 +1701,7 @@ const STATUS_LABEL = { 'Inspection Failed': 'Disapproved' };
     function actSetInspection() {
       if (!allPapersReceived()) { toast('All papers must be received first.', false); return; }
       const date = val('inspDate'), name = val('inspName');
-      if (!date || !name) { toast('Please set the inspection date and choose the engineer.', false); return; }
+      if (!date || !name) { toast('Please set the inspection date and choose the house wiring inspector.', false); return; }
       if (isPast(date)) { toast('The inspection schedule cannot be in the past.', false); return; }
       if (current.pmes_schedule && new Date(date) < new Date(current.pmes_schedule)) { toast('The inspection schedule must not be earlier than the PMES schedule.', false); return; }
       updateApp({ inspection_schedule: fromLocalInput(date), inspector_name: name, inspection_remarks: null, status: 'For Inspection' }, 'Inspection scheduled.');
@@ -1744,9 +1746,10 @@ const STATUS_LABEL = { 'Inspection Failed': 'Disapproved' };
     function actSetInstallation() {
       if (notYet(current.inspection_schedule, 'inspection')) return;
       const date = val('instDate');
-      if (!date) { toast('Please set the installation date and time.', false); return; }
+      const team = val('instTeam');
+      if (!date || !team) { toast('Please set the installation date and choose the technical team.', false); return; }
       if (isPast(date)) { toast('The installation schedule cannot be in the past.', false); return; }
-      updateApp({ installation_schedule: fromLocalInput(date), status: 'Installation Scheduled' }, 'Installation scheduled.');
+      updateApp({ installation_schedule: fromLocalInput(date), assigned_crew: team, status: 'Installation Scheduled' }, 'Installation scheduled.');
     }
 
     const ACCT_PATTERN = /^(\d{2})-(\d{4})-(\d{4})$/;

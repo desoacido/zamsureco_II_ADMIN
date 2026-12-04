@@ -1410,8 +1410,8 @@
     const STEP_EVENTS = {
       'PMES Scheduled': { field: 'pmes_schedule', label: 'PMES', extra: a => a.pmes_venue },
       'Submission Scheduled': { field: 'submission_schedule', label: 'Papers', extra: () => 'Bring requirements to the office' },
-      'For Inspection': { field: 'inspection_schedule', label: 'Inspection', extra: a => a.inspector_name ? `Engr. ${a.inspector_name.replace(/^engr\.?\s*/i, '')}` : null },
-      'Installation Scheduled': { field: 'installation_schedule', label: 'Installation', extra: a => a.nearest_pole ? `Pole ${a.nearest_pole}` : null },
+      'For Inspection': { field: 'inspection_schedule', label: 'Inspection', extra: a => a.inspector_name ? `Inspector: ${a.inspector_name.replace(/^engr\.?\s*/i, '')}` : null },
+      'Installation Scheduled': { field: 'installation_schedule', label: 'Installation', extra: a => [a.assigned_crew, a.nearest_pole ? `Pole ${a.nearest_pole}` : null].filter(Boolean).join(' · ') || null },
       'Reconnection Scheduled': { field: 'reconnection_schedule', label: 'Reconnection', extra: a => a.assigned_crew || null },
       'Transfer Scheduled': { field: 'transfer_schedule', label: 'Transfer', extra: a => a.assigned_crew || null },
     };

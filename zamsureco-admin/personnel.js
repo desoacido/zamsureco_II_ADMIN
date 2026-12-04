@@ -30,7 +30,7 @@
       const choices = choicesFor(list, role);
       if (current && !choices.includes(current)) choices.unshift(current);
 
-      const noun = role === 'Engineer' ? 'engineer' : 'line crew';
+      const noun = role === 'Engineer' ? 'house wiring inspector' : role === 'Technical Team' ? 'technical team' : 'line crew';
       const first = choices.length
         ? `<option value="">Select ${noun}</option>`
         : `<option value="">No active ${noun} yet. Add one in Field Personnel.</option>`;

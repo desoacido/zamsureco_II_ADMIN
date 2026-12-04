@@ -167,7 +167,7 @@
         </button>
         <div>
           <h1 class="text-lg font-semibold text-ink-900 leading-tight">Field Personnel</h1>
-          <p class="text-xs text-ink-700">Engineers who inspect sites and linemen who respond in the field</p>
+          <p class="text-xs text-ink-700">House wiring inspectors, technical teams for installation, and linemen who respond in the field</p>
         </div>
       </div>
       <button id="addBtn" class="btn-primary">
@@ -183,16 +183,28 @@
         <div id="diagBanner" class="hidden bg-danger-100 border border-danger-600/30 text-danger-600 text-sm rounded-lg p-4 flex-shrink-0"></div>
 
         <!-- KPI Cards -->
-        <div id="roleCards" class="grid grid-cols-1 sm:grid-cols-3 gap-3 flex-shrink-0">
+        <div id="roleCards" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 flex-shrink-0">
           <button class="kpi-card" data-filter="Engineer" style="--accent:#0D2E63;" aria-pressed="false">
             <span class="kpi-icon bg-brand-50 text-brand-700">
               <!-- Hard hat / Engineer icon -->
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 18a1 1 0 0 0 1 1h18a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1H3a1 1 0 0 0-1 1v2z"/><path d="M10 10V5a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v5"/><path d="M4 15v-3a6 6 0 0 1 6-6h0"/><path d="M14 6h0a6 6 0 0 1 6 6v3"/></svg>
             </span>
             <div class="kpi-text min-w-0">
-              <span class="kpi-label">Engineers</span>
+              <span class="kpi-label">House Wiring Inspectors</span>
               <span id="countEngineer" class="kpi-value">0</span>
               <span class="kpi-sub mt-0.5">Shown in Applications → Inspection</span>
+            </div>
+          </button>
+
+          <button class="kpi-card" data-filter="Technical Team" style="--accent:#3F7857;" aria-pressed="false">
+            <span class="kpi-icon bg-ok-100 text-ok-600">
+              <!-- Wrench / Installation icon -->
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+            </span>
+            <div class="kpi-text min-w-0">
+              <span class="kpi-label">Technical Team</span>
+              <span id="countTech" class="kpi-value">0</span>
+              <span class="kpi-sub mt-0.5">Shown in Applications → Installation</span>
             </div>
           </button>
 
@@ -271,13 +283,14 @@
         <div>
           <label class="block text-xs font-medium text-ink-700 mb-1.5">Role</label>
           <select id="fRole" class="field">
-            <option value="Engineer">Engineer</option>
+            <option value="Engineer">House Wiring Inspector</option>
+            <option value="Technical Team">Technical Team (installation)</option>
             <option value="Line Crew">Lineman</option>
           </select>
         </div>
         <div>
           <label class="block text-xs font-medium text-ink-700 mb-1.5">Full name</label>
-          <input id="fName" type="text" class="field" placeholder="e.g. Engr. Juan Dela Cruz">
+          <input id="fName" type="text" class="field" placeholder="e.g. Juan Dela Cruz">
         </div>
         <div id="teamWrap">
           <label class="block text-xs font-medium text-ink-700 mb-1.5">Team</label>
@@ -342,11 +355,13 @@
     };
     const ROLE_STYLE = {
       'Engineer': 'bg-brand-100 text-brand-800',
+      'Technical Team': 'bg-ok-100 text-ok-600',
       'Line Crew': 'bg-gold-100 text-gold-700',
     };
     const TITLES = {
       all: 'All active personnel',
-      'Engineer': 'Engineers',
+      'Engineer': 'House Wiring Inspectors',
+      'Technical Team': 'Technical Team',
       'Line Crew': 'Linemen',
       inactive: 'Inactive personnel',
     };
@@ -387,8 +402,10 @@
     function openModal(id) { const m = document.getElementById(id); m.classList.remove('hidden'); m.classList.add('flex'); }
     function closeModal(id) { const m = document.getElementById(id); m.classList.add('hidden'); m.classList.remove('flex'); }
 
-    const roleOf = (p) => p.role === 'Engineer' ? 'Engineer' : 'Line Crew';
-    const roleLabel = (r) => r === 'Line Crew' ? 'Lineman' : r;
+    // "Engineer" is the saved value for House Wiring Inspectors (kept so old data still works)
+    const roleOf = (p) => p.role === 'Engineer' ? 'Engineer' : p.role === 'Technical Team' ? 'Technical Team' : 'Line Crew';
+    const roleLabel = (r) => r === 'Line Crew' ? 'Lineman' : r === 'Engineer' ? 'House Wiring Inspector' : r;
+    const hasTeam = (r) => r === 'Line Crew' || r === 'Technical Team';
     const isActive = (p) => (p.status || 'active') === 'active';
 
     async function checkAuth() {
@@ -419,6 +436,7 @@
 
     function render() {
       document.getElementById('countEngineer').textContent = people.filter(p => isActive(p) && roleOf(p) === 'Engineer').length;
+      document.getElementById('countTech').textContent = people.filter(p => isActive(p) && roleOf(p) === 'Technical Team').length;
       document.getElementById('countCrew').textContent = people.filter(p => isActive(p) && roleOf(p) === 'Line Crew').length;
       document.getElementById('countInactive').textContent = people.filter(p => !isActive(p)).length;
 
@@ -434,7 +452,7 @@
       const tbody = document.getElementById('personnelRows');
 
       if (!list.length) {
-        tbody.innerHTML = `<tr><td colspan="7" class="px-5 py-16 text-center text-ink-700">${people.length ? 'No personnel here.' : 'No personnel yet. Click "+ Add personnel" to add an engineer or line crew member.'}</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="7" class="px-5 py-16 text-center text-ink-700">${people.length ? 'No personnel here.' : 'No personnel yet. Click "+ Add personnel" to add a house wiring inspector, technical team member or lineman.'}</td></tr>`;
         return;
       }
 
@@ -443,7 +461,7 @@
           <td class="px-4 py-3 num text-ink-700 text-xs">${i + 1}</td>
           <td class="px-5 py-3"><div class="flex items-center gap-3"><span class="w-8 h-8 rounded-full bg-brand-100 text-brand-800 text-xs font-semibold flex items-center justify-center flex-shrink-0">${escapeHtml(initials(p.name))}</span><span class="font-semibold text-ink-900">${escapeHtml(p.name)}</span></div></td>
           <td class="px-4 py-3"><span class="px-2.5 py-0.5 rounded-full text-xs font-medium border ${ROLE_STYLE[roleOf(p)]} border-transparent">${roleLabel(roleOf(p))}</span></td>
-          <td class="px-4 py-3 text-ink-700">${roleOf(p) === 'Line Crew' ? escapeHtml(p.team || '—') : '<span class="text-ink-700/50">—</span>'}</td>
+          <td class="px-4 py-3 text-ink-700">${hasTeam(roleOf(p)) ? escapeHtml(p.team || '—') : '<span class="text-ink-700/50">—</span>'}</td>
           <td class="px-4 py-3 text-ink-700 num">${escapeHtml(p.contact_number || '—')}</td>
           <td class="px-4 py-3">${isActive(p)
             ? '<span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-ok-100 text-ok-600">Active</span>'
@@ -457,15 +475,15 @@
     }
 
     function syncTeamField() {
-      const crew = document.getElementById('fRole').value === 'Line Crew';
-      document.getElementById('teamWrap').classList.toggle('hidden', !crew);
-      document.getElementById('fName').placeholder = crew ? 'e.g. Juan Dela Cruz' : 'e.g. Engr. Juan Dela Cruz';
+      const role = document.getElementById('fRole').value;
+      document.getElementById('teamWrap').classList.toggle('hidden', !hasTeam(role));
+      document.getElementById('fTeam').placeholder = role === 'Technical Team' ? 'e.g. Technical Team 1' : 'e.g. Lineman Team 1';
     }
 
     function openForm(p) {
       editingId = p ? p.id : null;
       document.getElementById('formTitle').textContent = p ? 'Edit personnel' : 'Add personnel';
-      document.getElementById('fRole').value = p ? roleOf(p) : (filter === 'Engineer' ? 'Engineer' : 'Line Crew');
+      document.getElementById('fRole').value = p ? roleOf(p) : (filter === 'Engineer' || filter === 'Technical Team' ? filter : 'Line Crew');
       document.getElementById('fName').value = p ? (p.name || '') : '';
       document.getElementById('fTeam').value = p ? (p.team || '') : '';
       document.getElementById('fContact').value = p ? (p.contact_number || '') : '';
@@ -487,12 +505,12 @@
     async function saveForm() {
       const role = document.getElementById('fRole').value;
       const name = document.getElementById('fName').value.trim();
-      const team = role === 'Line Crew' ? document.getElementById('fTeam').value.trim() : '';
+      const team = hasTeam(role) ? document.getElementById('fTeam').value.trim() : '';
       const contact = document.getElementById('fContact').value.trim();
       const status = document.getElementById('fActive').checked ? 'active' : 'inactive';
 
       if (!name) { formError('Enter the full name.'); return; }
-      if (role === 'Line Crew' && !team) { formError('Enter the team this lineman belongs to.'); return; }
+      if (hasTeam(role) && !team) { formError(role === 'Technical Team' ? 'Enter the technical team this person belongs to.' : 'Enter the team this lineman belongs to.'); return; }
       if (contact && !/^09\d{9}$/.test(contact)) { formError('Contact number must be 11 digits starting with 09.'); return; }
 
       const values = { name, role, team: team || null, contact_number: contact || null, status };
@@ -508,7 +526,7 @@
         return;
       }
       closeModal('formModal');
-      toast(editingId ? `${name} updated.` : `${name} added as ${role === 'Engineer' ? 'an engineer' : 'a lineman'}.`);
+      toast(editingId ? `${name} updated.` : `${name} added as ${role === 'Engineer' ? 'a house wiring inspector' : role === 'Technical Team' ? 'a technical team member' : 'a lineman'}.`);
       loadPeople();
     }
 

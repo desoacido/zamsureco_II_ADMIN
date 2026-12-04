@@ -33,7 +33,7 @@
 
     if (app.status === 'Installation Scheduled') {
       return actionCard('Confirm meter installation', `
-        <p class="text-sm text-ink-800 mb-3">Installation schedule: <b>${escapeHtml(fmtDate(app.installation_schedule))}</b></p>
+        <p class="text-sm text-ink-800 mb-3">Installation schedule: <b>${escapeHtml(fmtDate(app.installation_schedule))}</b>${app.assigned_crew ? ` · Technical team: <b>${escapeHtml(app.assigned_crew)}</b>` : ''}</p>
         <label class="text-xs font-medium text-ink-700">Meter serial number <span class="font-normal">(optional)</span></label>
         <input id="meterSerial" type="text" class="field mt-1 num" placeholder="e.g. MTR-2026-00412" value="${escapeHtml(app.meter_serial || '')}">
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-3">
