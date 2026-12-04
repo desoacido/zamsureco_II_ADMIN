@@ -59,6 +59,16 @@
 
   .app-table thead th { position:sticky; top:0; background:#F3EBDD; color:#12203A; font-size:12px; font-weight:600; letter-spacing:.03em; text-transform:uppercase; padding:12px 16px; white-space:nowrap; border-bottom:1px solid #DBD8CF; }
   .app-table tbody tr:hover { background:#FAF8F3; }
+  .app-table tr.acct-row { cursor:pointer; }
+  .app-table tr.acct-row.open { background:#FAF8F3; }
+  .chev { display:inline-block; width:14px; color:#2A4166; transition:transform .15s; }
+  tr.open .chev { transform:rotate(90deg); }
+  .app-table tr.bills-row:hover { background:transparent; }
+  .bills { width:100%; border-collapse:collapse; font-size:13px; background:#fff; border:1px solid #DBD8CF; border-radius:8px; }
+  .bills th { text-align:left; padding:8px 12px; font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:.03em; color:#2A4166; background:#F5F3EE; border-bottom:1px solid #DBD8CF; white-space:nowrap; }
+  .bills td { padding:8px 12px; border-bottom:1px solid #EFEDE6; white-space:nowrap; }
+  .bills tr:last-child td { border-bottom:0; }
+  .pill-none { background:#EFEDE6; color:#2A4166; }
   .scroll-box { overflow:auto; scrollbar-width:thin; }
 
   .modal:not(.hidden) { display:flex; }
@@ -110,7 +120,7 @@
         <div class="scroll-box flex-1 min-h-0">
           <table class="app-table w-full text-left text-sm border-collapse">
             <thead><tr>
-              <th>Account No. &amp; Consumer</th><th>Billing Period</th><th>Consumption</th><th>Amount Due</th><th>Due Date</th><th>SOA / Line Status</th><th>Action</th>
+              <th>Account No. &amp; Consumer</th><th>Latest Bill</th><th>Unpaid Bills</th><th>Balance</th><th>Days Late</th><th>Status</th><th>Action</th>
             </tr></thead>
             <tbody id="rows" class="divide-y divide-line"><tr><td colspan="7" class="px-5 py-12 text-center text-ink-700">Loading…</td></tr></tbody>
           </table>
@@ -337,10 +347,59 @@
   }
 
   // ---------- render ----------
+  // One row per consumer (same list as the Consumers page), with that consumer's bills inside.
+  // An account's status is the most serious status among its bills.
+  const RANK = { none: 0, settled: 1, current: 2, overdue: 3, cut: 4, disconnected: 5 };
+  const openAccts = new Set();
+  function buildAccounts() {
+    const map = new Map();
+    energized.forEach(a => {
+      const k = String(a.account_number || '').trim();
+      if (k && !map.has(k)) map.set(k, { acct: k, name: a.consumer_name, consumer: true, bills: [] });
+    });
+    // Bills of an account that is not an energized consumer are still listed, marked as such
+    statements.forEach(s => {
+      const k = String(s.acct_no || '').trim();
+      if (!map.has(k)) map.set(k, { acct: k, name: s.acct_name, consumer: false, bills: [] });
+      map.get(k).bills.push(s);
+    });
+    return [...map.values()].map(a => {
+      a.bills.sort((x, y) => String(y.billing_year_month || '').localeCompare(String(x.billing_year_month || '')));
+      a.unpaid = a.bills.filter(s => !isPaid(s));
+      a.balance = a.unpaid.reduce((t, s) => t + Number(s.total_billed || 0), 0);
+      a.daysLate = Math.max(0, ...a.unpaid.map(daysOverdue));
+      a.cat = isDisconnected(a.acct) ? 'disconnected'
+        : a.bills.reduce((c, s) => { const x = category(s); return RANK[x] > RANK[c] ? x : c; }, 'none');
+      a.early = a.bills.some(s => beforeFirstBill(s.acct_no, s.billing_year_month));
+      return a;
+    }).sort((x, y) => RANK[y.cat] - RANK[x.cat] || y.daysLate - x.daysLate || x.acct.localeCompare(y.acct));
+  }
+
+  function billsTable(a) {
+    if (!a.bills.length) {
+      const i = acctInfo[a.acct] || {};
+      return `<p class="text-sm text-ink-700 px-1">No bills yet.${i.first ? ` Energized ${fmtDate(i.energizedOn)} · first bill ${fmtMonth(i.first)}.` : ''}</p>`;
+    }
+    return `<table class="bills"><thead><tr><th>Billing Month</th><th>Consumption</th><th>Amount</th><th>Due Date</th><th>Status</th><th>Paid On · OR No.</th><th></th></tr></thead><tbody>`
+      + a.bills.map(s => {
+        const c = category(s), late = daysOverdue(s);
+        return `<tr>
+          <td>${fmtMonth(s.billing_year_month)}${beforeFirstBill(s.acct_no, s.billing_year_month) ? ' <span class="text-[11px] font-semibold text-[#8C2A22]">· too early to bill</span>' : ''}</td>
+          <td>${s.kwh_used ?? '—'} kWh</td>
+          <td class="num">${peso(s.total_billed)}</td>
+          <td>${fmtDate(String(s.due_date || '').slice(0, 10) + 'T00:00:00')}${late ? ` <span class="text-xs text-[#8C2A22]">(${late} days late)</span>` : ''}</td>
+          <td>${pill(c, s)}</td>
+          <td>${isPaid(s) ? `${fmtDate(s.paid_at)}${s.or_number ? ' · <span class="num">' + esc(s.or_number) + '</span>' : ''}` : '—'}</td>
+          <td class="text-right"><button class="btn-sm" data-manage="${esc(s.id)}">View</button></td>
+        </tr>`;
+      }).join('') + '</tbody></table>';
+  }
+
   function render() {
-    // Count per status, shown on each tab
-    const counts = { all: statements.length };
-    statements.forEach(s => { const c = category(s); counts[c] = (counts[c] || 0) + 1; });
+    const accounts = buildAccounts();
+    // Count consumers per status, shown on each tab
+    const counts = { all: accounts.length };
+    accounts.forEach(a => { counts[a.cat] = (counts[a.cat] || 0) + 1; });
     document.querySelectorAll('[data-count]').forEach(el => { el.textContent = counts[el.dataset.count] || 0; });
     document.querySelectorAll('.tab').forEach(b => { const on = b.dataset.tab === tab; b.classList.toggle('active', on); b.setAttribute('aria-selected', on); });
 
@@ -349,28 +408,42 @@
     $('accView').classList.toggle('hidden', !isAcc);
     if (isAcc) { renderAccounts(); return; }
     const q = $('search').value.trim().toLowerCase();
-    let rows = statements.filter(s => {
-      if (tab !== 'all' && category(s) !== tab) return false;
-      return !q || `${s.acct_no || ''} ${s.acct_name || ''}`.toLowerCase().includes(q);
-    });
-    $('caption').textContent = `${rows.length} statement${rows.length === 1 ? '' : 's'}${q ? ' matching "' + $('search').value.trim() + '"' : ''}`;
+    const rows = accounts.filter(a => (tab === 'all' || a.cat === tab) && (!q || `${a.acct} ${a.name || ''}`.toLowerCase().includes(q)));
+    // Searching one account (e.g. from a Dashboard link) opens its bills
+    if (q && rows.length === 1) openAccts.add(rows[0].acct);
+    const nBills = rows.reduce((t, a) => t + a.bills.length, 0), bal = rows.reduce((t, a) => t + a.balance, 0);
+    $('caption').textContent = `${rows.length} consumer${rows.length === 1 ? '' : 's'} · ${nBills} bill${nBills === 1 ? '' : 's'} · unpaid balance ${peso(bal)}${q ? ' · matching "' + $('search').value.trim() + '"' : ''}. Click a consumer to see their bills.`;
 
-    $('rows').innerHTML = rows.length ? rows.map(s => {
-      const c = category(s);
-      return `<tr>
-        <td class="px-4 py-3"><div class="font-semibold">${esc(s.acct_name || '—')}</div><div class="num text-xs text-ink-700 mt-0.5">${esc(s.acct_no)}</div>${c === 'cut' && isSched(s.acct_no) ? `<div class="mt-1.5 inline-block text-[11px] leading-snug font-medium bg-gold-100 text-gold-700 px-2 py-1 rounded"><div>Disconnection · ${esc(fmtDateTime(acctRow(s.acct_no).disconnection_schedule))}</div>${acctRow(s.acct_no).assigned_crew ? `<div>${esc(acctRow(s.acct_no).assigned_crew)}</div>` : ''}</div>` : ''}</td>
-        <td class="px-4 py-3 whitespace-nowrap">${fmtMonth(s.billing_year_month)}</td>
-        <td class="px-4 py-3 whitespace-nowrap">${s.kwh_used ?? '—'} kWh</td>
-        <td class="px-4 py-3 num whitespace-nowrap">${peso(s.total_billed)}</td>
-        <td class="px-4 py-3 num whitespace-nowrap">${esc(String(s.due_date || '—').slice(0, 10))}</td>
-        <td class="px-4 py-3">${pill(c, s)}${beforeFirstBill(s.acct_no, s.billing_year_month) ? (() => { const i = acctInfo[String(s.acct_no).trim()]; return `<div class="mt-1.5 text-[11px] leading-snug font-semibold text-[#8C2A22]">Too early to bill<br><span class="font-normal">Energized ${fmtDate(i.energizedOn)} · first bill ${fmtMonth(i.first)}</span></div>`; })() : ''}</td>
-        <td class="px-4 py-3"><div class="flex flex-wrap gap-2">${discButtons(s, c)}<button class="btn-sm" data-manage="${esc(s.id)}">View</button></div></td>
-      </tr>`;
-    }).join('') : `<tr><td colspan="7" class="px-5 py-14 text-center text-ink-700">${statements.length ? 'No statements match.' : 'No statements yet. Use Upload Billing CSV to publish the first batch.'}</td></tr>`;
+    $('rows').innerHTML = rows.length ? rows.map(a => {
+      const open = openAccts.has(a.acct), latest = a.bills[0], worst = a.unpaid.slice().sort((x, y) => daysOverdue(y) - daysOverdue(x))[0];
+      const i = acctInfo[a.acct] || {};
+      const status = a.cat === 'none' ? `<span class="pill pill-none">No bill yet</span>` : pill(a.cat, worst || latest);
+      return `<tr class="acct-row${open ? ' open' : ''}" data-toggle="${esc(a.acct)}" aria-expanded="${open}">
+        <td class="px-4 py-3"><div class="flex gap-2"><span class="chev" aria-hidden="true">▸</span><div>
+          <div class="font-semibold">${esc(a.name || '—')}</div><div class="num text-xs text-ink-700 mt-0.5">${esc(a.acct)}</div>
+          ${a.consumer ? '' : '<div class="mt-1 text-[11px] font-semibold text-[#8C2A22]">Not in Consumers (no energized application)</div>'}
+          ${a.cat === 'cut' && isSched(a.acct) ? `<div class="mt-1.5 inline-block text-[11px] leading-snug font-medium bg-gold-100 text-gold-700 px-2 py-1 rounded"><div>Disconnection · ${esc(fmtDateTime(acctRow(a.acct).disconnection_schedule))}</div>${acctRow(a.acct).assigned_crew ? `<div>${esc(acctRow(a.acct).assigned_crew)}</div>` : ''}</div>` : ''}
+        </div></div></td>
+        <td class="px-4 py-3 whitespace-nowrap">${latest ? `${fmtMonth(latest.billing_year_month)} <span class="num text-xs text-ink-700">· ${peso(latest.total_billed)}</span>` : `<span class="text-xs text-ink-700">${i.first ? 'First bill ' + fmtMonth(i.first) : '—'}</span>`}</td>
+        <td class="px-4 py-3 whitespace-nowrap">${a.bills.length ? `${a.unpaid.length} of ${a.bills.length}` : '—'}</td>
+        <td class="px-4 py-3 num whitespace-nowrap">${a.bills.length ? peso(a.balance) : '—'}</td>
+        <td class="px-4 py-3 whitespace-nowrap ${a.daysLate ? 'font-semibold text-[#8C2A22]' : ''}">${a.daysLate ? a.daysLate + ' days' : '—'}</td>
+        <td class="px-4 py-3">${status}${a.early ? '<div class="mt-1 text-[11px] font-semibold text-[#8C2A22]">Has a bill before first bill month</div>' : ''}</td>
+        <td class="px-4 py-3"><div class="flex flex-wrap gap-2">${worst || a.cat === 'disconnected' ? discButtons(worst || latest || { acct_no: a.acct }, a.cat) : ''}<button class="btn-sm" data-toggle-btn="${esc(a.acct)}">${open ? 'Hide bills' : 'Bills'}</button></div></td>
+      </tr>${open ? `<tr class="bills-row"><td colspan="7" class="px-4 pb-4 pt-1 bg-paper-50">${billsTable(a)}</td></tr>` : ''}`;
+    }).join('') : `<tr><td colspan="7" class="px-5 py-14 text-center text-ink-700">${accounts.length ? 'No consumers match.' : 'No consumers yet. Energize an applicant in Applications first.'}</td></tr>`;
   }
 
   document.getElementById('tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) { tab = b.dataset.tab; render(); } });
   $('search').addEventListener('input', render);
+  // Click a consumer row (not one of its buttons) to show or hide their bills
+  $('rows').addEventListener('click', (e) => {
+    const btn = e.target.closest('button');
+    const key = btn ? btn.dataset.toggleBtn : (e.target.closest('[data-toggle]') || {}).dataset?.toggle;
+    if (!key) return;
+    openAccts.has(key) ? openAccts.delete(key) : openAccts.add(key);
+    render();
+  });
 
   // ---------- energized accounts (from Applications) ----------
   const BILLING_START = '2026-08';

@@ -60,7 +60,7 @@
         </div>
         <div class="scroll-box flex-1 min-h-0">
           <table class="app-table w-full text-left text-sm border-collapse">
-            <thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Account No.</th><th>Registered</th></tr></thead>
+            <thead><tr><th>Account No.</th><th>Name</th><th>Email</th><th>Phone</th><th>Registered</th></tr></thead>
             <tbody id="rows" class="divide-y divide-line"><tr><td colspan="5" class="px-5 py-12 text-center text-ink-700">Loading…</td></tr></tbody>
           </table>
         </div>
@@ -97,24 +97,36 @@
     let res = await fetchAll(() => _supabase.from('profiles').select(COLS + ', created_at'));
     if (res.error) res = await fetchAll(() => _supabase.from('profiles').select(COLS));
     if (res.error) { $('rows').innerHTML = `<tr><td colspan="5" class="px-5 py-12 text-center text-[#8C2A22]">Error: ${esc(res.error.message)}</td></tr>`; return; }
-    users = res.data.sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')) || nameOf(a).localeCompare(nameOf(b)));
+    const appUsers = res.data;
+    // Energized consumers (same list as the Consumers page) who have no app account are listed too, marked
+    // A consumer with app_registered_at (date registered in the app) counts as registered
+    const cons = await fetchAll(() => _supabase.from('service_applications').select('account_number, consumer_name, contact_number, email, user_id, app_registered_at')
+      .eq('status', 'Energized').not('account_number', 'is', null));
+    const ids = new Set(appUsers.map(u => u.id)), accts = new Set(appUsers.map(acctOf).filter(Boolean)), seen = new Set();
+    const extra = (cons.data || []).filter(c => {
+      const k = String(c.account_number).trim();
+      if (seen.has(k) || accts.has(k) || (c.user_id && ids.has(c.user_id))) return false;
+      seen.add(k); return true;
+    }).map(c => ({ noApp: !c.app_registered_at, created_at: c.app_registered_at, first_name: c.consumer_name, email: c.email, phone_number: c.contact_number, account_number: c.account_number }));
+    // Newest registration first; consumers not registered at the end
+    users = [...appUsers, ...extra].sort((a, b) => (!!a.noApp - !!b.noApp)
+      || String(b.created_at || '').localeCompare(String(a.created_at || '')) || nameOf(a).localeCompare(nameOf(b)));
     render();
   }
 
   function render() {
     const q = $('search').value.trim().toLowerCase();
-    const rows = users.filter(u => !q || `${nameOf(u)} ${u.email || ''} ${u.phone_number || ''} ${acctOf(u)}`.toLowerCase().includes(q));
+    const rows = users.filter(u => (!q || `${nameOf(u)} ${u.email || ''} ${u.phone_number || ''} ${acctOf(u)}`.toLowerCase().includes(q)));
     $('caption').textContent = `${rows.length} app user${rows.length === 1 ? '' : 's'}`;
     $('rows').innerHTML = rows.length ? rows.map(u => `<tr>
+      <td class="px-4 py-3 num whitespace-nowrap">${esc(acctOf(u) || '—')}</td>
       <td class="px-4 py-3 font-semibold">${esc(nameOf(u))}</td>
       <td class="px-4 py-3 text-ink-700">${esc(u.email || '—')}</td>
       <td class="px-4 py-3 num whitespace-nowrap">${esc(u.phone_number || '—')}</td>
-      <td class="px-4 py-3 num">${esc(acctOf(u) || '—')}</td>
-      <td class="px-4 py-3 whitespace-nowrap">${fmtDate(u.created_at)}</td>
-    </tr>`).join('') : `<tr><td colspan="5" class="px-5 py-14 text-center text-ink-700">${users.length ? 'No app users match.' : 'No one has registered in the app yet.'}</td></tr>`;
+      <td class="px-4 py-3 whitespace-nowrap">${u.noApp ? '<span class="inline-block px-2.5 py-0.5 rounded-md text-xs font-semibold bg-[#EFEDE6] text-[#2A4166]">Not registered in the app</span>' : fmtDate(u.created_at)}</td>
+    </tr>`).join('') : `<tr><td colspan="5" class="px-5 py-14 text-center text-ink-700">${users.length ? 'No one matches.' : 'No one has registered in the app yet.'}</td></tr>`;
   }
-  $('search').addEventListener('input', render);
-  init();
+  $('search').addEventListener('input', render);  init();
 </script>
 <script src="sidebar.js"></script>
 </body>

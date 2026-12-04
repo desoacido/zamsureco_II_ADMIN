@@ -1717,7 +1717,7 @@
       const latest = months[months.length - 1] || null;
       setText('bpMonth', latest ? monthName(latest) : 'No statements yet');
       const lastUpload = batches[0] ? 'Last uploaded ' + fmtDate(batches[0].created_at) : 'No uploads yet';
-      setText('bpMeta', `${plural(rows.length, 'bill')} in total · ${lastUpload}`);
+      setText('bpMeta', `${plural(accounts(rows), 'consumer')} billed · ${plural(rows.length, 'bill')} in total · ${lastUpload}`);
 
       // ----- key figures -----
       const monthRows = rows.filter(s => String(s.billing_year_month || '').slice(0, 7) === latest);
@@ -1733,7 +1733,7 @@
 
       const unpaid = rows.filter(s => !isPaid(s));
       setText('kOutstanding', peso(sum(unpaid)));
-      setText('kOutstandingSub', `${plural(unpaid.length, 'bill')} · ${plural(accounts(unpaid), 'consumer')}`);
+      setText('kOutstandingSub', `${plural(accounts(unpaid), 'consumer')} · ${plural(unpaid.length, 'bill')}`);
 
       const cut = unpaid.filter(s => category(s) === 'cut');
       const scheduled = new Set(cut.filter(s => (acctStatus[s.acct_no] || {}).status === 'Disconnection Scheduled').map(s => s.acct_no)).size;
@@ -1773,28 +1773,40 @@
       const acctCell = (s) => `<td><span class="acct-name">${esc(s.acct_name || '—')}</span><span class="acct-no">${esc(s.acct_no || '—')}</span></td>`;
       const weekEnd = new Date(today); weekEnd.setDate(weekEnd.getDate() + 7);
 
-      const overdueList = unpaid.filter(s => daysLate(s) > 0).sort((a, b) => daysLate(b) - daysLate(a));
-      const dueList = unpaid
+      // One row per consumer (same as Billing Statements): their bills are grouped together
+      const byConsumer = (list) => {
+        const m = new Map();
+        list.forEach(s => { const k = s.acct_no; if (!m.has(k)) m.set(k, []); m.get(k).push(s); });
+        return [...m.values()].map(bills => {
+          bills.sort((a, b) => (dayOf(a.due_date) || 0) - (dayOf(b.due_date) || 0));   // oldest first
+          const oldest = bills[0];
+          return { ...oldest, bills, amount: sum(bills), late: Math.max(...bills.map(daysLate)),
+            monthsText: bills.length === 1 ? shortMonth(oldest.billing_year_month) : `${bills.length} bills · ${shortMonth(oldest.billing_year_month)} – ${shortMonth(bills[bills.length - 1].billing_year_month)}` };
+        });
+      };
+      const overdueList = byConsumer(unpaid.filter(s => daysLate(s) > 0)).sort((a, b) => b.late - a.late);
+      const dueList = byConsumer(unpaid
         .filter(s => category(s) === 'current')
-        .filter(s => { const d = dayOf(s.due_date); return d && d <= weekEnd; })
+        .filter(s => { const d = dayOf(s.due_date); return d && d <= weekEnd; }))
         .sort((a, b) => dayOf(a.due_date) - dayOf(b.due_date));
       const paidList = rows.filter(s => isPaid(s) && s.paid_at).sort((a, b) => new Date(b.paid_at) - new Date(a.paid_at)).slice(0, 50);
 
       billViews = {
         overdue: {
           list: overdueList,
-          head: '<th>Consumer</th><th>Month</th><th class="num">Amount</th><th>Due date</th><th class="num">Days late</th><th>Status</th>',
-          row: s => `${acctCell(s)}<td>${shortMonth(s.billing_year_month)}</td><td class="num">${peso(s.total_billed)}</td><td>${fmtDate(s.due_date)}</td><td class="num late">${daysLate(s)}</td><td>${pill(s)}</td>`,
-          empty: 'No overdue bills.',
-          foot: `${plural(overdueList.length, 'overdue bill')} · ${peso(sum(overdueList))} unpaid`,
-          link: 'admin_billing_upload.html?tab=overdue',
+          head: '<th>Consumer</th><th>Unpaid bills</th><th class="num">Amount</th><th>Oldest due date</th><th class="num">Days late</th><th>Status</th>',
+          row: c => `${acctCell(c)}<td>${c.monthsText}</td><td class="num">${peso(c.amount)}</td><td>${fmtDate(c.due_date)}</td><td class="num late">${c.late}</td><td>${pill(c)}</td>`,
+          empty: 'No overdue consumers.',
+          foot: `${plural(overdueList.length, 'consumer')} · ${plural(overdueList.reduce((t, c) => t + c.bills.length, 0), 'overdue bill')} · ${peso(overdueList.reduce((t, c) => t + c.amount, 0))} unpaid`,
+          // Overdue here includes consumers for disconnection, which Billing Statements has in its own tab
+          link: 'admin_billing_upload.html',
         },
         due: {
           list: dueList,
-          head: '<th>Consumer</th><th>Month</th><th class="num">Amount</th><th>Due date</th><th>Status</th>',
-          row: s => `${acctCell(s)}<td>${shortMonth(s.billing_year_month)}</td><td class="num">${peso(s.total_billed)}</td><td>${dayOf(s.due_date).getTime() === today.getTime() ? '<b>Today</b>' : fmtDate(s.due_date)}</td><td>${pill(s)}</td>`,
-          empty: 'No bills are due this week.',
-          foot: `${plural(dueList.length, 'bill')} due by ${fmtDate(weekEnd)} · ${peso(sum(dueList))}`,
+          head: '<th>Consumer</th><th>Bill</th><th class="num">Amount</th><th>Due date</th><th>Status</th>',
+          row: c => `${acctCell(c)}<td>${c.monthsText}</td><td class="num">${peso(c.amount)}</td><td>${dayOf(c.due_date).getTime() === today.getTime() ? '<b>Today</b>' : fmtDate(c.due_date)}</td><td>${pill(c)}</td>`,
+          empty: 'No consumers have a bill due this week.',
+          foot: `${plural(dueList.length, 'consumer')} with a bill due by ${fmtDate(weekEnd)} · ${peso(dueList.reduce((t, c) => t + c.amount, 0))}`,
           link: 'admin_billing_upload.html?tab=current',
         },
         paid: {

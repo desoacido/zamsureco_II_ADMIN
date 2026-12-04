@@ -60,8 +60,8 @@
         </div>
         <div class="scroll-box flex-1 min-h-0">
           <table class="app-table w-full text-left text-sm border-collapse">
-            <thead><tr><th>Account No. &amp; Consumer</th><th>Address</th><th>Contact</th><th>Email</th><th>Date Energized</th></tr></thead>
-            <tbody id="rows" class="divide-y divide-line"><tr><td colspan="5" class="px-5 py-12 text-center text-ink-700">Loading…</td></tr></tbody>
+            <thead><tr><th>Account No.</th><th>Consumer</th><th>Address</th><th>Contact</th><th>Email</th><th>Date Energized</th></tr></thead>
+            <tbody id="rows" class="divide-y divide-line"><tr><td colspan="6" class="px-5 py-12 text-center text-ink-700">Loading…</td></tr></tbody>
           </table>
         </div>
       </section>
@@ -86,21 +86,21 @@
   }
 
   // A consumer = an application that is Energized and has an account number.
-  // The app account (email) is found through service_applications.user_id = profiles.id
+  // Email: the app account's (service_applications.user_id = profiles.id), else the one on the application
   let consumers = [];
   async function init() {
     const { data: { session } } = await _supabase.auth.getSession();
     if (!session) { window.location.href = 'admin_login.html'; return; }
     const [apps, profs] = await Promise.all([
-      fetchAll(() => _supabase.from('service_applications').select('account_number, consumer_name, address, contact_number, installed_at, user_id')
+      fetchAll(() => _supabase.from('service_applications').select('account_number, consumer_name, address, contact_number, installed_at, user_id, email')
         .eq('status', 'Energized').not('account_number', 'is', null).order('account_number', { ascending: true })),
       fetchAll(() => _supabase.from('profiles').select('id, email')),
     ]);
-    if (apps.error) { $('rows').innerHTML = `<tr><td colspan="5" class="px-5 py-12 text-center text-[#8C2A22]">Error: ${esc(apps.error.message)}</td></tr>`; return; }
+    if (apps.error) { $('rows').innerHTML = `<tr><td colspan="6" class="px-5 py-12 text-center text-[#8C2A22]">Error: ${esc(apps.error.message)}</td></tr>`; return; }
     const emailById = new Map((profs.data || []).map(p => [p.id, p.email]));
     const seen = new Set();   // one row per account number
     consumers = apps.data.filter(a => { const k = String(a.account_number).trim(); if (seen.has(k)) return false; seen.add(k); return true; })
-      .map(a => ({ ...a, email: a.user_id ? (emailById.get(a.user_id) || '') : '' }));
+      .map(a => ({ ...a, email: (a.user_id && emailById.get(a.user_id)) || a.email || '' }));
     render();
   }
   function render() {
@@ -108,12 +108,13 @@
     const rows = consumers.filter(c => !q || `${c.account_number} ${c.consumer_name || ''} ${c.email} ${c.contact_number || ''}`.toLowerCase().includes(q));
     $('caption').textContent = `${rows.length} consumer${rows.length === 1 ? '' : 's'}`;
     $('rows').innerHTML = rows.length ? rows.map(c => `<tr>
-      <td class="px-4 py-3"><div class="font-semibold">${esc(c.consumer_name || '—')}</div><div class="num text-xs text-ink-700 mt-0.5">${esc(c.account_number)}</div></td>
+      <td class="px-4 py-3 num font-semibold whitespace-nowrap">${esc(c.account_number)}</td>
+      <td class="px-4 py-3 font-semibold">${esc(c.consumer_name || '—')}</td>
       <td class="px-4 py-3 text-ink-700">${esc(c.address || '—')}</td>
       <td class="px-4 py-3 num whitespace-nowrap">${esc(c.contact_number || '—')}</td>
       <td class="px-4 py-3 text-ink-700">${esc(c.email || '—')}</td>
       <td class="px-4 py-3 whitespace-nowrap">${fmtDate(c.installed_at)}</td>
-    </tr>`).join('') : `<tr><td colspan="5" class="px-5 py-14 text-center text-ink-700">${consumers.length ? 'No consumers match.' : 'No energized consumers yet. Energize an applicant in Applications first.'}</td></tr>`;
+    </tr>`).join('') : `<tr><td colspan="6" class="px-5 py-14 text-center text-ink-700">${consumers.length ? 'No consumers match.' : 'No energized consumers yet. Energize an applicant in Applications first.'}</td></tr>`;
   }
   $('search').addEventListener('input', render);
   init();
