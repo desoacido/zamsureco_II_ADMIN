@@ -645,15 +645,10 @@
           </div>
 
           <div class="bp-kpis">
-            <a class="bp-kpi is-alert" href="admin_announcements.html">
-              <span class="bp-kpi-label">Interruptions happening now</span>
-              <span class="bp-kpi-value" id="iNow">–</span>
-              <span class="bp-kpi-sub" id="iNowSub">&nbsp;</span>
-            </a>
             <a class="bp-kpi" href="admin_announcements.html">
-              <span class="bp-kpi-label">Upcoming interruptions</span>
-              <span class="bp-kpi-value" id="iNext">–</span>
-              <span class="bp-kpi-sub" id="iNextSub">&nbsp;</span>
+              <span class="bp-kpi-label">Total announcements</span>
+              <span class="bp-kpi-value" id="iTotal">–</span>
+              <span class="bp-kpi-sub" id="iTotalSub">&nbsp;</span>
             </a>
             <a class="bp-kpi" href="admin_announcements.html">
               <span class="bp-kpi-label">Announcements this month</span>
@@ -671,10 +666,6 @@
             <div class="bp-card bp-main">
               <div class="bp-card-head">
                 <h2 class="bp-title">Announcements</h2>
-                <div class="bp-seg isd-seg" role="tablist" aria-label="Show">
-                  <button type="button" role="tab" data-view="active">Now and upcoming <span class="bp-n warn" id="nActive">–</span></button>
-                  <button type="button" role="tab" data-view="recent">All posts <span class="bp-n" id="nRecent">–</span></button>
-                </div>
               </div>
               <div class="bp-table-wrap isd-table-wrap scroll-box">
                 <table class="bp-table">
@@ -1936,19 +1927,16 @@
 
     // ---------- ISD overview (ISD staff) ----------
     // Announcements (power interruptions and advisories) and the FAQs members see in the app.
-    const ISD_VIEW_KEY = 'isdDashView';
-    let isdViews = null;
 
     async function loadIsdDashboard() {
       const [ann, faq] = await Promise.all([
-        _supabase.from('announcements').select('id, title, category, created_at, start_time, end_time, affected_pole_codes').order('created_at', { ascending: false }),
+        _supabase.from('announcements').select('id, title, category, content, created_at').order('created_at', { ascending: false }),
         _supabase.from('faqs').select('id, category, is_active'),
       ]);
       const now = new Date();
       const plural = (n, w) => `${n.toLocaleString()} ${w}${n === 1 ? '' : 's'}`;
       const ym = (d) => { const x = new Date(d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}`; };
       const monthLabel = (k, opts) => { const [y, m] = k.split('-').map(Number); return new Date(y, m - 1, 1).toLocaleDateString('en-PH', opts); };
-      const fmtDT = (v) => { const d = v ? new Date(v) : null; return !d || isNaN(d) ? '—' : d.toLocaleString('en-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); };
       const thisMonth = ym(now);
       setText('isdMonth', monthLabel(thisMonth, { month: 'long', year: 'numeric' }));
 
@@ -1974,31 +1962,17 @@
 
       // ----- announcements -----
       if (ann.error) {
-        ['iNow', 'iNext', 'iMonth'].forEach(id => setText(id, 'N/A'));
+        ['iTotal', 'iMonth'].forEach(id => setText(id, 'N/A'));
         document.getElementById('isdBody').innerHTML = '<tr><td class="bp-empty">Unable to load announcements. Please refresh the page.</td></tr>';
         document.getElementById('isdMonths').innerHTML = '<div class="bp-empty">Unable to load.</div>';
         return;
       }
       const list = ann.data || [];
-      const state = (a) => {
-        const s = a.start_time ? new Date(a.start_time) : null, e = a.end_time ? new Date(a.end_time) : null;
-        if (!s && !e) return 'general';
-        if (e && e < now) return 'ended';
-        if (s && s > now) return 'upcoming';
-        return 'now';
-      };
-      const STATE = { now: ['overdue', 'Happening now'], upcoming: ['current', 'Upcoming'], ended: ['muted', 'Ended'], general: ['muted', 'General advisory'] };
-      const poles = (a) => Array.isArray(a.affected_pole_codes) ? a.affected_pole_codes.length : 0;
-      const nowList = list.filter(a => state(a) === 'now');
-      const nextList = list.filter(a => state(a) === 'upcoming').sort((a, b) => new Date(a.start_time) - new Date(b.start_time));
       const monthList = list.filter(a => ym(a.created_at) === thisMonth);
-
-      setText('iNow', nowList.length.toLocaleString());
-      setText('iNowSub', nowList.length ? `${plural(nowList.reduce((t, a) => t + poles(a), 0), 'pole')} affected` : 'No interruption right now');
-      setText('iNext', nextList.length.toLocaleString());
-      setText('iNextSub', nextList.length ? `Next: ${fmtDT(nextList[0].start_time)}` : 'None scheduled');
+      setText('iTotal', list.length.toLocaleString());
+      setText('iTotalSub', list.length ? `Last posted ${fmtDate(list[0].created_at)}` : 'Nothing posted yet');
       setText('iMonth', monthList.length.toLocaleString());
-      setText('iMonthSub', `${plural(list.length, 'announcement')} in total`);
+      setText('iMonthSub', `Posted in ${monthLabel(thisMonth, { month: 'long' })}`);
       setText('isdMeta', list.length ? `Last posted ${fmtDate(list[0].created_at)}` : 'Nothing posted yet');
 
       // Posts per month, last 6 months
@@ -2013,49 +1987,17 @@
           <span class="amt">${p.n}</span>
         </div>`).join('');
 
-      // Table: two views
-      const schedule = (a) => a.start_time || a.end_time
-        ? `${fmtDT(a.start_time)}${a.end_time ? ' – ' + fmtDT(a.end_time) : ''}` : '—';
-      const row = (a) => {
-        const [cls, label] = STATE[state(a)];
-        return `<td><span class="acct-name">${esc(a.title || '—')}</span><span class="acct-no">${esc(a.category || '')}</span></td>
-          <td>${schedule(a)}</td><td class="num">${poles(a) ? plural(poles(a), 'pole') : '—'}</td>
-          <td>${fmtDate(a.created_at)}</td><td><span class="bp-pill ${cls}">${label}</span></td>`;
-      };
-      const head = '<th>Announcement</th><th>Schedule</th><th class="num">Area</th><th>Posted</th><th>Status</th>';
-      const active = [...nowList, ...nextList];
-      isdViews = {
-        active: { list: active, head, row, empty: 'No interruption happening now or scheduled.', foot: `${nowList.length} happening now · ${nextList.length} upcoming` },
-        recent: { list, head, row, empty: 'No announcements posted yet.', foot: plural(list.length, 'announcement') },
-      };
-      setText('nActive', active.length);
-      setText('nRecent', list.length);
-      let saved = null;
-      try { saved = localStorage.getItem(ISD_VIEW_KEY); } catch (e) {}
-      // Open "All posts" when nothing is happening or coming up
-      showIsdView(isdViews[saved] ? saved : (active.length ? 'active' : 'recent'));
+      // Table: every announcement, newest first
+      const excerpt = (t) => { const x = String(t || '').replace(/s+/g, ' ').trim(); return x.length > 90 ? x.slice(0, 90) + '…' : x; };
+      document.getElementById('isdHead').innerHTML = '<tr><th>Announcement</th><th>Category</th><th>Date posted</th></tr>';
+      document.getElementById('isdBody').innerHTML = list.length
+        ? list.map(a => `<tr data-acct="1" title="Open Announcements">
+            <td style="white-space:normal"><span class="acct-name">${esc(a.title || '—')}</span><span class="acct-no">${esc(excerpt(a.content))}</span></td>
+            <td><span class="bp-pill muted">${esc(a.category || '—')}</span></td>
+            <td>${fmtDate(a.created_at)}</td></tr>`).join('')
+        : '<tr><td class="bp-empty" colspan="3">No announcements posted yet.</td></tr>';
+      setText('isdFootText', plural(list.length, 'announcement'));
     }
-
-    function showIsdView(name) {
-      const v = isdViews && isdViews[name];
-      if (!v) return;
-      document.querySelectorAll('.isd-seg [data-view]').forEach(b => {
-        const on = b.dataset.view === name;
-        b.classList.toggle('is-active', on);
-        b.setAttribute('aria-selected', String(on));
-      });
-      document.getElementById('isdHead').innerHTML = `<tr>${v.head}</tr>`;
-      document.getElementById('isdBody').innerHTML = v.list.length
-        ? v.list.map(a => `<tr data-acct="1" title="Open Announcements">${v.row(a)}</tr>`).join('')
-        : `<tr><td class="bp-empty" colspan="5">${v.empty}</td></tr>`;
-      setText('isdFootText', v.foot);
-      document.querySelector('.isd-table-wrap').scrollTop = 0;
-      try { localStorage.setItem(ISD_VIEW_KEY, name); } catch (e) {}
-    }
-    document.querySelector('.isd-seg').addEventListener('click', (e) => {
-      const b = e.target.closest('[data-view]');
-      if (b) showIsdView(b.dataset.view);
-    });
     document.getElementById('isdBody').addEventListener('click', (e) => {
       if (e.target.closest('tr[data-acct]')) window.location.href = 'admin_announcements.html';
     });
