@@ -392,8 +392,8 @@
 
             <div class="map-legend">
               <span class="lg" data-roles="admin,technical"><span class="lg-dot" style="background:#3F7857;"></span>Energized</span>
-              <span class="lg" data-roles="admin,technical" title="Energized but no free slots"><span class="lg-dot" style="background:#D97706;"></span>At capacity</span>
-              <span class="lg" data-roles="admin,technical"><span class="lg-dot" style="background:#9CA3AF;"></span>Off</span>
+              <span class="lg" data-roles="admin,technical" title="Energized but no free slots"><span class="lg-dot" style="background:#A33B34;"></span>Full</span>
+              <span class="lg" data-roles="admin,technical"><span class="lg-dot" style="background:#9CA3AF;"></span>Non-energized</span>
               <span class="lg" data-roles="admin,cdmr"><span class="lg-pin" style="background:#0D2E63;"></span>Application</span>
               <span class="lg" data-roles="admin,technical"><span class="lg-pin" style="background:#A33B34;"></span>Incident</span>
               <span class="lg" data-roles="admin,cdmr,technical"><span class="lg-pin" style="background:#6B4FA3;"></span>Schedule</span>
@@ -606,6 +606,7 @@
     let incidentLayer = null;
     let applicationLayer = null;
     let poleLayer = null;
+    let lineLayer = null;
     let allBounds = [];
 
     let streetLayer = null;
@@ -624,12 +625,12 @@
        ============================================================ */
     function poleColor(p) {
       if (!p.is_energized) return '#9CA3AF';
-      if ((p.available_slots ?? 0) === 0) return '#D97706';
+      if ((p.available_slots ?? 0) === 0) return '#A33B34';
       return '#3F7857';
     }
 
     function poleIcon(p) {
-      const color = poleColor(p);
+      const color = '#1A2B9E';   // same blue as Grid & Poles (copied from admin_poles.html)
       const energized = !!p.is_energized;
       const full = energized && (p.available_slots ?? 0) === 0;
 
@@ -638,7 +639,7 @@
       if (!energized) {
         badge = `<span class="pole-badge" style="background:#6B7280">&#x2715;</span>`;
       } else if (full) {
-        badge = `<span class="pole-badge" style="background:#D97706">!</span>`;
+        badge = `<span class="pole-badge" style="background:#A33B34">!</span>`;
       } else {
         badge = `<span class="pole-badge" style="background:#3F7857">&#x2713;</span>`;
       }
@@ -710,6 +711,54 @@
       return L.layerGroup();
     }
 
+    /* Distribution lines: same logic as Grid & Poles (admin_poles.html) */
+    const MAX_SPAN_M = 250;
+
+    function metersBetween(a, b) {
+      const R = 6371000, rad = Math.PI / 180;
+      const dLat = (b.latitude - a.latitude) * rad, dLng = (b.longitude - a.longitude) * rad;
+      const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.latitude * rad) * Math.cos(b.latitude * rad) * Math.sin(dLng / 2) ** 2;
+      return 2 * R * Math.asin(Math.sqrt(h));
+    }
+
+    function distributionLines(list) {
+      const pts = list.filter(p => !isNaN(p.latitude) && !isNaN(p.longitude));
+      if (pts.length < 2) return [];
+      const inTree = new Array(pts.length).fill(false);
+      const best = new Array(pts.length).fill(Infinity);
+      const from = new Array(pts.length).fill(-1);
+      const edges = [];
+      best[0] = 0;
+      for (let k = 0; k < pts.length; k++) {
+        let u = -1;
+        for (let i = 0; i < pts.length; i++) if (!inTree[i] && (u === -1 || best[i] < best[u])) u = i;
+        inTree[u] = true;
+        if (from[u] !== -1 && best[u] <= MAX_SPAN_M) edges.push([pts[from[u]], pts[u]]);
+        for (let v = 0; v < pts.length; v++) {
+          if (inTree[v]) continue;
+          const d = metersBetween(pts[u], pts[v]);
+          if (d < best[v]) { best[v] = d; from[v] = u; }
+        }
+      }
+      return edges;
+    }
+
+    function drawDistributionLines(list) {
+      lineLayer.clearLayers();
+      distributionLines(list).forEach(([a, b]) => {
+        const energized = a.is_energized && b.is_energized;
+        const isMain = (a.pole_type || '').toLowerCase().includes('main') &&
+                       (b.pole_type || '').toLowerCase().includes('main');
+        L.polyline([[a.latitude, a.longitude], [b.latitude, b.longitude]], {
+          color: energized ? '#2F5D8A' : '#9CA3AF',
+          weight: isMain ? 5 : 3,
+          opacity: 0.9,
+          dashArray: energized ? null : '6 6',
+          interactive: false,
+        }).addTo(lineLayer);
+      });
+    }
+
     /* ============================================================
        Map init
        ============================================================ */
@@ -729,6 +778,7 @@
       streetLayer.addTo(dashMap);
 
       // Layer order: poles first (bottom), then schedule / incidents / applications
+      lineLayer = L.layerGroup().addTo(dashMap);   // lines under the poles
       poleLayer = makePoleLayer().addTo(dashMap);
       dashMap.on('zoomend', refreshPoleIcons);
       scheduleLayer = L.layerGroup().addTo(dashMap);
@@ -762,8 +812,8 @@
         const btn = e.currentTarget;
         btn.classList.toggle('is-on', polesVisible);
         btn.setAttribute('aria-pressed', String(polesVisible));
-        if (polesVisible) poleLayer.addTo(dashMap);
-        else dashMap.removeLayer(poleLayer);
+        if (polesVisible) { lineLayer.addTo(dashMap); poleLayer.addTo(dashMap); }
+        else { dashMap.removeLayer(poleLayer); dashMap.removeLayer(lineLayer); }
       });
 
       // Show/hide applications, incidents and schedule pins
@@ -856,9 +906,13 @@
         marker._detailed = detailed;
 
         const state = poleState(p);
+        const photoHtml = p.photo_url
+          ? `<img src="${esc(p.photo_url)}" alt="" onerror="this.remove()" ` +
+            `style="width:180px;height:120px;object-fit:cover;border-radius:6px;display:block;margin-bottom:6px">`
+          : '';
         marker.bindTooltip(
-          `<b>${esc(p.pole_code)}</b><br>${esc(p.pole_type || '')}<br>` +
-          `${state === 'off' ? 'Non-energized' : state === 'full' ? 'Energized · at capacity' : 'Energized'} · ${p.available_slots ?? 0} slot(s)`,
+          `${photoHtml}<b>${esc(p.pole_code)}</b><br>${esc(p.pole_type || '')}<br>` +
+          `${state === 'off' ? 'Non-energized' : state === 'full' ? 'Energized · full' : 'Energized'} · ${p.available_slots ?? 0} slot(s)`,
           { direction: 'top', offset: [0, -8] }
         );
 
@@ -868,6 +922,7 @@
 
       if (poleLayer.addLayers) poleLayer.addLayers(poleMarkers);
       else poleMarkers.forEach(m => poleLayer.addLayer(m));
+      drawDistributionLines(poles.filter(p => !isNaN(p.latitude) && !isNaN(p.longitude)));
 
       fitAllBounds();
     }
@@ -902,9 +957,9 @@
         const d = Math.round(distanceM({ latitude: loc.lat, longitude: loc.lng }, pole));
         const st = poleState(pole);
         const stText = st === 'off' ? 'Pole is not energized'
-          : st === 'full' ? 'At capacity — no free slot'
+          : st === 'full' ? 'Full — no free slot'
           : `${pole.available_slots} slot(s) free`;
-        const stColor = st === 'on' ? '#3F7857' : st === 'full' ? '#B45309' : '#6B7280';
+        const stColor = st === 'on' ? '#3F7857' : st === 'full' ? '#A33B34' : '#6B7280';
         poleHtml = `Nearest pole <b>${esc(pole.pole_code)}</b> · ${d.toLocaleString()} m<br>` +
                    `<span style="color:${stColor};font-weight:600">${stText}</span>`;
       }
@@ -961,10 +1016,26 @@
       const h = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(a.latitude)) * Math.cos(toRad(b.latitude)) * Math.sin(dLng / 2) ** 2;
       return 2 * R * Math.asin(Math.sqrt(h));
     }
+    // Flag rules:
+    //  1. Duplicate: another ACTIVE application from the same account or within 20 m
+    //  2. Existing connection: a NEW connection request when the same account (or a spot
+    //     within 20 m) already has an Energized connection
+    //  3. Marked in the database (is_flagged)
+    // An admin can clear the flag by marking it reviewed (flag_reviewed).
     function flaggedApps(apps) {
-      const active = apps.filter(a => !APP_DONE.includes(a.status || 'Pending'));
-      return active.filter(a => !a.flag_reviewed && (!!a.is_flagged ||
-        active.some(b => b.id !== a.id && (distanceM(a, b) <= 20 || (a.user_id && a.user_id === b.user_id)))));
+      const isActive = a => !APP_DONE.includes(a.status || 'Pending');
+      const isNewConn = a => a.application_type !== 'Reconnection' && a.application_type !== 'Transfer of Connection';
+      const related = (a, b) => b.id !== a.id && ((a.user_id && a.user_id === b.user_id) || distanceM(a, b) <= 20);
+      const active = apps.filter(isActive);
+      const energized = apps.filter(a => a.status === 'Energized');
+
+      return active.filter(a => {
+        if (a.flag_reviewed) return false;
+        if (active.some(b => related(a, b))) { a._flagReason = 'Duplicate: 2+ active applications'; return true; }
+        if (isNewConn(a) && energized.some(b => related(a, b))) { a._flagReason = 'Already has an energized connection'; return true; }
+        if (a.is_flagged) { a._flagReason = 'Marked for review'; return true; }
+        return false;
+      });
     }
 
     async function loadFlagged() {
@@ -978,7 +1049,7 @@
         attention.flagged = list.slice(0, 3).map(a => ({
           color: '#C28A1A',
           title: `Flagged: ${a.consumer_name || 'Application'}`,
-          sub: `${a.application_type || 'Application'} · needs review`,
+          sub: a._flagReason || 'Needs review',
           lat: a.latitude, lng: a.longitude,
           href: `admin_application.html?open=${encodeURIComponent(a.id)}`,
         }));
