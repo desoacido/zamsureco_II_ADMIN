@@ -804,7 +804,8 @@
     if (parts.length < 2) return;
     const right = parts[parts.length - 1];
     // Keep headers that have their own buttons (e.g. the Billing alert bell)
-    if (right.querySelector("button")) return;
+    // (also when the right side IS a button, e.g. "Add personnel" on Field Personnel)
+    if (right.matches("button") || right.querySelector("button")) return;
     right.className = "page-header-right";
     right.innerHTML = `
       <span class="hdr-clock" id="hdrClock">—</span>`;
