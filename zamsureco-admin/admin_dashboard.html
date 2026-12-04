@@ -110,6 +110,141 @@
   .att-title { display: block; font-size: 13px; font-weight: 600; color: #0B1555; }
   .att-sub { display: block; font-size: 11.5px; color: #6B7280; }
   .att-empty { font-size: 12.5px; color: #6B7280; padding: 4px 0; }
+  /* ===== Billing overview (shown instead of the map for Billing staff) ===== */
+  .bill-panel { flex: 1 1 100%; min-height: 0; overflow-y: auto; display: none; flex-direction: column; gap: 12px; }
+  .bill-panel.is-shown { display: flex; }
+
+  /* Billing month bar */
+  .bp-bar {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+    background: #fff; border: 1px solid #DDE3EC; border-radius: 10px; padding: 14px 18px; flex-shrink: 0;
+  }
+  .bp-eyebrow { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #6B7280; }
+  .bp-period { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-top: 2px; }
+  .bp-period > span:first-child { font-size: 20px; font-weight: 700; color: #0B1555; }
+  .bp-meta { font-size: 13px; color: #4A5568; }
+  .bp-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .bp-btn {
+    display: inline-flex; align-items: center; gap: 8px; padding: 9px 16px; border-radius: 8px;
+    font-size: 13px; font-weight: 600; white-space: nowrap; color: #0B1555;
+    background: #fff; border: 1px solid #C5CCDA; transition: background .12s, filter .12s;
+  }
+  .bp-btn:hover { background: #F3F5FD; }
+  .bp-btn svg { width: 16px; height: 16px; }
+  .bp-btn-primary { background: #0B1555; border-color: #0B1555; color: #fff; }
+  .bp-btn-primary:hover { background: #0B1555; filter: brightness(1.2); }
+  .bp-btn:focus-visible, .bp-kpi:focus-visible, .bp-seg button:focus-visible { outline: 2px solid #F2A93B; outline-offset: 2px; }
+
+  /* Key figures */
+  .bp-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; flex-shrink: 0; }
+  .bp-kpi {
+    display: flex; flex-direction: column; gap: 4px; padding: 14px 18px;
+    background: #fff; border: 1px solid #DDE3EC; border-top: 3px solid #0D2E63; border-radius: 10px;
+    transition: box-shadow .15s;
+  }
+  .bp-kpi:hover { box-shadow: 0 4px 14px rgba(11, 21, 85, 0.10); }
+  .bp-kpi.is-alert { border-top-color: #A33B34; }
+  .bp-kpi-label { font-size: 12px; font-weight: 600; color: #4A5568; }
+  .bp-kpi-value { font-size: 24px; line-height: 1.2; font-weight: 700; color: #0B1555; font-variant-numeric: tabular-nums; }
+  .bp-kpi.is-alert .bp-kpi-value { color: #A33B34; }
+  .bp-kpi-sub { font-size: 12px; color: #6B7280; font-variant-numeric: tabular-nums; }
+  .bp-progress { display: block; height: 6px; border-radius: 999px; background: #E6EAF2; overflow: hidden; margin: 2px 0; }
+  .bp-progress > span { display: block; height: 100%; width: 0; background: #3F7857; border-radius: 999px; transition: width .4s; }
+
+  /* Main grid: table + side column */
+  .bp-grid {
+    flex: 1 1 0; min-height: 420px; display: grid; gap: 12px;
+    grid-template-columns: minmax(0, 1fr) 320px; grid-template-rows: minmax(0, 1fr);
+  }
+  @media (max-width: 1100px) {
+    .bp-grid { flex: none; grid-template-columns: 1fr; grid-template-rows: none; }
+    .bp-main { height: 480px; }
+    .bp-side { overflow: visible; padding-right: 0; }
+  }
+  .bp-card { background: #fff; border: 1px solid #DDE3EC; border-radius: 10px; padding: 14px 18px; }
+  .bp-card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+  .bp-card-head--tight { margin-bottom: 4px; }
+  .bp-title { font-size: 14px; font-weight: 700; color: #0B1555; margin: 0; }
+  .bp-note { font-size: 12px; color: #6B7280; margin: 2px 0 10px; }
+  .bp-link { font-size: 12.5px; font-weight: 600; color: #0D2E63; }
+  .bp-link:hover { text-decoration: underline; }
+  .bp-empty { padding: 18px 0; text-align: center; font-size: 13px; color: #6B7280; }
+
+  .bp-main { display: flex; flex-direction: column; min-height: 0; padding: 0; overflow: hidden; }
+  .bp-main .bp-card-head { padding: 12px 18px; border-bottom: 1px solid #DDE3EC; }
+  .bp-seg { display: inline-flex; padding: 3px; gap: 2px; background: #EEF1F6; border-radius: 8px; }
+  .bp-seg button {
+    display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border: 0; border-radius: 6px;
+    background: none; font-size: 13px; font-weight: 600; color: #4A5568; cursor: pointer; white-space: nowrap;
+  }
+  .bp-seg button:hover { color: #0B1555; }
+  .bp-seg button.is-active { background: #fff; color: #0B1555; box-shadow: 0 1px 3px rgba(11, 21, 85, 0.15); }
+  .bp-n { min-width: 22px; padding: 0 7px; border-radius: 999px; background: #DDE3EC; color: #0B1555; font-size: 11.5px; text-align: center; font-variant-numeric: tabular-nums; }
+  .bp-n.warn { background: #F6DCDA; color: #A33B34; }
+
+  .bp-table-wrap.scroll-box { flex: 1 1 auto; min-height: 200px; max-height: none; }
+  .bp-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  .bp-table thead th {
+    position: sticky; top: 0; z-index: 1; background: #F7F8FA; padding: 10px 18px; text-align: left; white-space: nowrap;
+    font-size: 11.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #4A5568;
+    border-bottom: 1px solid #DDE3EC;
+  }
+  .bp-table td { padding: 11px 18px; border-bottom: 1px solid #EEF1F6; color: #2A3550; white-space: nowrap; }
+  .bp-table tbody tr[data-acct] { cursor: pointer; }
+  .bp-table tbody tr[data-acct]:hover { background: #F3F5FD; }
+  .bp-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .bp-table thead th.num { text-align: right; }
+  .bp-table .acct-name { display: block; font-weight: 600; color: #0B1555; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
+  .bp-table .acct-no { display: block; font-size: 12px; color: #6B7280; font-variant-numeric: tabular-nums; }
+  .bp-table td.late { color: #A33B34; font-weight: 600; }
+  .bp-table td.bp-empty { white-space: normal; }
+  .bp-pill { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .bp-pill.current { background: #DCEAF8; color: #14436F; }
+  .bp-pill.overdue { background: #F7E3CF; color: #7A3E10; }
+  .bp-pill.cut { background: #F6DCDA; color: #8C2A22; }
+  .bp-pill.sched { background: #FCEACB; color: #8A5A12; }
+  .bp-pill.disconnected { background: #EBD0D0; color: #7A1F1F; }
+  .bp-pill.settled { background: #D8EFD9; color: #1E5A2A; }
+  .bp-card-foot {
+    display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; flex-shrink: 0;
+    padding: 10px 18px; border-top: 1px solid #DDE3EC; font-size: 12.5px; color: #6B7280;
+  }
+  .bp-card-foot a { font-weight: 600; color: #0D2E63; }
+  .bp-card-foot a:hover { text-decoration: underline; }
+
+  /* Side column */
+  /* Billing view: keep the billing section exactly the height of the screen (no wrapping),
+     so the table and the right column scroll inside instead of being cut off */
+  .dash-wrap.is-billing { flex-wrap: nowrap; }
+  .bp-side {
+    display: flex; flex-direction: column; gap: 12px; min-height: 0; overflow-y: auto;
+    padding-right: 6px; scrollbar-width: thin; scrollbar-color: #C5CCDA #F3F5FD;
+  }
+  .bp-side > .bp-card { flex-shrink: 0; }
+  .bp-side::-webkit-scrollbar { width: 8px; }
+  .bp-side::-webkit-scrollbar-track { background: #F3F5FD; border-radius: 4px; }
+  .bp-side::-webkit-scrollbar-thumb { background: #C5CCDA; border-radius: 4px; }
+  .bp-side::-webkit-scrollbar-thumb:hover { background: #A9B3C6; }
+  .bp-aging-row { display: grid; grid-template-columns: 116px 1fr auto; align-items: center; gap: 10px; padding: 5px 0; font-size: 12.5px; }
+  .bp-aging-row .lbl { color: #4A5568; }
+  .bp-aging-row .bar { height: 8px; border-radius: 999px; background: #EEF1F6; overflow: hidden; }
+  .bp-aging-row .bar > span { display: block; height: 100%; border-radius: 999px; }
+  .bp-aging-row .amt { text-align: right; font-weight: 600; color: #0B1555; font-variant-numeric: tabular-nums; }
+  .bp-aging-row .amt small { display: block; font-weight: 500; font-size: 11px; color: #6B7280; }
+  .bp-aging-total { display: flex; justify-content: space-between; margin-top: 6px; padding-top: 8px; border-top: 1px solid #EEF1F6; font-size: 13px; font-weight: 700; color: #0B1555; }
+  .bp-stat {
+    display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    padding: 9px 10px; margin: 0 -10px; border-radius: 6px; font-size: 13px; color: #2A3550;
+  }
+  .bp-stat:hover { background: #F3F5FD; }
+  .bp-stat b { font-size: 16px; color: #0B1555; font-variant-numeric: tabular-nums; }
+  .bp-stat .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 8px; }
+  .bp-batch { display: flex; justify-content: space-between; gap: 10px; padding: 8px 0; border-bottom: 1px solid #EEF1F6; font-size: 13px; }
+  .bp-batch:last-child { border-bottom: 0; }
+  .bp-batch .name { display: block; font-weight: 600; color: #0B1555; }
+  .bp-batch .sub { display: block; font-size: 12px; color: #6B7280; }
+  .bp-batch .cnt { text-align: right; white-space: nowrap; font-weight: 600; color: #0B1555; font-variant-numeric: tabular-nums; }
+  .bp-batch .cnt small { display: block; font-weight: 500; font-size: 12px; color: #6B7280; }
   .panel-foot { padding: 12px 16px; font-size: 12.5px; color: #4A5568; }
   .panel-foot a { display: flex; justify-content: space-between; gap: 8px; }
   .panel-foot a:hover { color: #0B1555; }
@@ -351,7 +486,7 @@
         </button>
         <div>
           <h1 class="text-lg font-semibold text-ink-900 leading-tight">Dashboard</h1>
-          <p class="text-xs text-ink-700">Service connections and incidents — ZAMSURECO II</p>
+          <p id="dashSubtitle" class="text-xs text-ink-700">Service connections and incidents — ZAMSURECO II</p>
         </div>
       </div>
       <div class="hidden sm:flex items-center gap-4 text-sm text-ink-700">
@@ -365,7 +500,7 @@
       <div class="dash-wrap">
 
         <!-- Map (main focus) -->
-        <section class="map-panel" aria-label="Activity map">
+        <section class="map-panel" data-roles="admin,cdmr,technical,isd" aria-label="Activity map">
           <div class="map-container">
             <div id="dashMap"></div>
 
@@ -405,7 +540,94 @@
         </section>
 
         <!-- Side panel: overview of the two core features -->
-        <aside class="side-panel" aria-label="Overview">
+        <!-- Billing overview: Billing staff see this instead of the map -->
+        <section class="bill-panel" data-roles="billing" aria-label="Billing overview">
+
+          <!-- Billing month + main actions -->
+          <div class="bp-bar">
+            <div class="min-w-0">
+              <div class="bp-eyebrow">Billing month</div>
+              <div class="bp-period"><span id="bpMonth">—</span><span class="bp-meta" id="bpMeta"></span></div>
+            </div>
+            <div class="bp-actions">
+              <a class="bp-btn" href="admin_billing_upload.html">View all bills</a>
+              <a class="bp-btn bp-btn-primary" href="admin_billing_upload.html?upload=1">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3"/></svg>
+                Upload bills
+              </a>
+            </div>
+          </div>
+
+          <!-- Key figures -->
+          <div class="bp-kpis">
+            <a class="bp-kpi" href="admin_billing_upload.html?tab=all">
+              <span class="bp-kpi-label">Billed this month</span>
+              <span class="bp-kpi-value" id="kBilled">–</span>
+              <span class="bp-kpi-sub" id="kBilledSub">&nbsp;</span>
+            </a>
+            <a class="bp-kpi" href="admin_billing_upload.html?tab=settled">
+              <span class="bp-kpi-label">Paid this month</span>
+              <span class="bp-kpi-value" id="kCollected">–</span>
+              <span class="bp-progress" aria-hidden="true"><span id="kRateBar"></span></span>
+              <span class="bp-kpi-sub" id="kCollectedSub">&nbsp;</span>
+            </a>
+            <a class="bp-kpi" href="admin_billing_upload.html?tab=all">
+              <span class="bp-kpi-label">Total unpaid</span>
+              <span class="bp-kpi-value" id="kOutstanding">–</span>
+              <span class="bp-kpi-sub" id="kOutstandingSub">&nbsp;</span>
+            </a>
+            <a class="bp-kpi is-alert" href="admin_billing_upload.html?tab=cut">
+              <span class="bp-kpi-label">For disconnection</span>
+              <span class="bp-kpi-value" id="kCut">–</span>
+              <span class="bp-kpi-sub" id="kCutSub">&nbsp;</span>
+            </a>
+          </div>
+
+          <div class="bp-grid">
+            <!-- Main table -->
+            <div class="bp-card bp-main">
+              <div class="bp-card-head">
+                <h2 class="bp-title">Consumers to follow up</h2>
+                <div class="bp-seg" role="tablist" aria-label="Show">
+                  <button type="button" role="tab" data-view="overdue">Overdue <span class="bp-n warn" id="nOverdue">–</span></button>
+                  <button type="button" role="tab" data-view="due">Due this week <span class="bp-n" id="nDue">–</span></button>
+                  <button type="button" role="tab" data-view="paid">Recently paid <span class="bp-n" id="nPaid">–</span></button>
+                </div>
+              </div>
+              <div class="bp-table-wrap scroll-box">
+                <table class="bp-table">
+                  <thead id="bpHead"></thead>
+                  <tbody id="bpBody"><tr><td class="bp-empty">Loading…</td></tr></tbody>
+                </table>
+              </div>
+              <div class="bp-card-foot">
+                <span id="bpFootText"></span>
+                <a id="bpFootLink" href="admin_billing_upload.html">See all bills →</a>
+              </div>
+            </div>
+
+            <!-- Side column -->
+            <div class="bp-side">
+              <div class="bp-card">
+                <h2 class="bp-title">Unpaid bills by days late</h2>
+                <p class="bp-note">How long the unpaid bills are past their due date</p>
+                <div id="bpAging" class="bp-aging"><div class="bp-empty">Loading…</div></div>
+              </div>
+              <div class="bp-card">
+                <h2 class="bp-title">Disconnection</h2>
+                <div id="bpDisc"><div class="bp-empty">Loading…</div></div>
+              </div>
+              <div class="bp-card">
+                <div class="bp-card-head bp-card-head--tight">
+                  <h2 class="bp-title">Recent uploads</h2>
+                </div>
+                <div id="bpBatches"><div class="bp-empty">Loading…</div></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <aside class="side-panel" data-roles="admin,cdmr,technical,isd" aria-label="Overview">
 
           <div class="panel-sec" data-roles="admin,cdmr">
             <div class="panel-head">
@@ -454,7 +676,7 @@
           </div>
 
           <div class="panel-foot" data-roles="admin,billing">
-            <a href="admin_billing_upload.html?filter=unpaid">
+            <a href="admin_billing_upload.html">
               <span>Unpaid billing statements</span>
               <span><b id="kpiUnpaid" class="text-ink-900">–</b> <span id="kpiUnpaidTotal" class="text-ink-700"></span></span>
             </a>
@@ -1162,7 +1384,7 @@
           app: { consumer_name: 'Acct ' + o.acct_no, assigned_crew: o.assigned_crew, latitude: o.latitude, longitude: o.longitude },
           step: { label: 'Disconnection', extra: a => a.assigned_crew || null },
           when: new Date(o.disconnection_schedule),
-          href: 'admin_billing_upload.html?filter=disconnection',
+          href: 'admin_billing_upload.html?tab=cut&q=' + encodeURIComponent(o.acct_no),
         });
       });
       events.sort((x, y) => x.when - y.when);
@@ -1420,6 +1642,208 @@
       if (!applicationsModal.classList.contains('hidden')) closeModal(applicationsModal);
     });
 
+    // ---------- Billing overview (Billing staff) ----------
+    // Same rules as the Billing Statements page: overdue = past the due date,
+    // "for disconnection" = overdue for at least the days set in system_settings.
+    const BILL_VIEW_KEY = 'billDashView';
+    let billViews = null;   // the three table views, built in loadBillingDashboard()
+
+    async function loadBillingDashboard() {
+      const [st, acc, set, bat] = await Promise.all([
+        _supabase.from('billing_statements').select('acct_no, acct_name, billing_year_month, due_date, total_billed, status, paid_at, or_number'),
+        _supabase.from('account_status').select('acct_no, status, disconnection_schedule'),
+        _supabase.from('system_settings').select('key, value').eq('key', 'disconnection_after_days'),
+        _supabase.from('reading_batches').select('batch_name, billing_month, zone_code, total_records, created_at')
+          .order('created_at', { ascending: false }).limit(4),
+      ]);
+
+      // ----- helpers -----
+      const today = new Date(); today.setHours(0, 0, 0, 0);
+      const dayOf = (v) => { if (!v) return null; const d = new Date(String(v).slice(0, 10) + 'T00:00:00'); return isNaN(d) ? null : d; };
+      const monthName = (ym) => {
+        const m = String(ym || '').match(/^(\d{4})-(\d{2})/);
+        return m ? new Date(+m[1], +m[2] - 1, 1).toLocaleDateString('en-PH', { month: 'long', year: 'numeric' }) : (ym || '—');
+      };
+      const shortMonth = (ym) => {
+        const m = String(ym || '').match(/^(\d{4})-(\d{2})/);
+        return m ? new Date(+m[1], +m[2] - 1, 1).toLocaleDateString('en-PH', { month: 'short', year: 'numeric' }) : (ym || '—');
+      };
+      const sum = (list) => list.reduce((t, s) => t + Number(s.total_billed || 0), 0);
+      const plural = (n, word) => `${n.toLocaleString()} ${word}${n === 1 ? '' : 's'}`;
+      const accounts = (list) => new Set(list.map(s => s.acct_no)).size;
+
+      // Latest uploads (side column) — shown even if statements fail to load
+      const batches = bat.data || [];
+      document.getElementById('bpBatches').innerHTML = bat.error
+        ? '<div class="bp-empty">Unable to load uploads.</div>'
+        : (batches.length ? batches.map(b => `
+            <div class="bp-batch">
+              <span><span class="name">${esc(b.batch_name || monthName(b.billing_month))}</span>
+                <span class="sub">${esc([b.billing_month ? shortMonth(b.billing_month) : '', b.zone_code ? 'Zone ' + b.zone_code : ''].filter(Boolean).join(' · ') || '—')}</span></span>
+              <span class="cnt">${Number(b.total_records || 0).toLocaleString()}<small>${fmtDate(b.created_at)}</small></span>
+            </div>`).join('') : '<div class="bp-empty">No uploads yet.</div>');
+
+      if (st.error) {
+        console.error(st.error.message);
+        ['kBilled', 'kCollected', 'kOutstanding', 'kCut'].forEach(id => setText(id, 'N/A'));
+        document.getElementById('bpBody').innerHTML = '<tr><td class="bp-empty">Unable to load the bills. Please refresh the page.</td></tr>';
+        document.getElementById('bpAging').innerHTML = '<div class="bp-empty">Unable to load.</div>';
+        document.getElementById('bpDisc').innerHTML = '<div class="bp-empty">Unable to load.</div>';
+        return;
+      }
+      const rows = st.data || [];
+
+      // ----- status of each statement -----
+      const cutDays = Number(set.data && set.data[0] && set.data[0].value) || 30;
+      const acctStatus = {};
+      (acc.data || []).forEach(r => { acctStatus[r.acct_no] = r; });
+      const isPaid = (s) => String(s.status || '').toLowerCase() === 'paid';
+      const daysLate = (s) => { const d = dayOf(s.due_date); return d ? Math.max(0, Math.round((today - d) / 864e5)) : 0; };
+      const category = (s) => {
+        if (isPaid(s)) return 'settled';
+        if ((acctStatus[s.acct_no] || {}).status === 'Disconnected') return 'disconnected';
+        const d = daysLate(s);
+        return d >= cutDays ? 'cut' : d > 0 ? 'overdue' : 'current';
+      };
+      const PILL = { current: 'Not yet due', overdue: 'Overdue', cut: 'For disconnection', disconnected: 'Disconnected', settled: 'Paid' };
+      const pill = (s) => {
+        const c = category(s);
+        if (c === 'cut' && (acctStatus[s.acct_no] || {}).status === 'Disconnection Scheduled') return '<span class="bp-pill sched">Disconnection scheduled</span>';
+        return `<span class="bp-pill ${c}">${PILL[c]}</span>`;
+      };
+
+      // ----- billing month bar -----
+      const months = [...new Set(rows.map(s => String(s.billing_year_month || '').slice(0, 7)).filter(Boolean))].sort();
+      const latest = months[months.length - 1] || null;
+      setText('bpMonth', latest ? monthName(latest) : 'No statements yet');
+      const lastUpload = batches[0] ? 'Last uploaded ' + fmtDate(batches[0].created_at) : 'No uploads yet';
+      setText('bpMeta', `${plural(rows.length, 'bill')} in total · ${lastUpload}`);
+
+      // ----- key figures -----
+      const monthRows = rows.filter(s => String(s.billing_year_month || '').slice(0, 7) === latest);
+      const billed = sum(monthRows);
+      const collectedRows = monthRows.filter(isPaid);
+      const collected = sum(collectedRows);
+      const rate = billed > 0 ? Math.round((collected / billed) * 100) : 0;
+      setText('kBilled', peso(billed));
+      setText('kBilledSub', `${plural(monthRows.length, 'bill')} for ${latest ? shortMonth(latest) : '—'}`);
+      setText('kCollected', peso(collected));
+      document.getElementById('kRateBar').style.width = Math.min(100, rate) + '%';
+      setText('kCollectedSub', `${rate}% of this month's bills paid`);
+
+      const unpaid = rows.filter(s => !isPaid(s));
+      setText('kOutstanding', peso(sum(unpaid)));
+      setText('kOutstandingSub', `${plural(unpaid.length, 'bill')} · ${plural(accounts(unpaid), 'consumer')}`);
+
+      const cut = unpaid.filter(s => category(s) === 'cut');
+      const scheduled = new Set(cut.filter(s => (acctStatus[s.acct_no] || {}).status === 'Disconnection Scheduled').map(s => s.acct_no)).size;
+      setText('kCut', plural(accounts(cut), 'consumer'));
+      setText('kCutSub', `${peso(sum(cut))} unpaid · ${scheduled} already scheduled`);
+
+      // ----- receivables aging -----
+      const BUCKETS = [
+        { label: 'Not yet due', test: d => d === 0, color: '#5B8FD1' },
+        { label: '1–30 days late', test: d => d >= 1 && d <= 30, color: '#D9A23B' },
+        { label: '31–60 days late', test: d => d >= 31 && d <= 60, color: '#D27A2C' },
+        { label: '61–90 days late', test: d => d >= 61 && d <= 90, color: '#B94A32' },
+        { label: 'Over 90 days late', test: d => d > 90, color: '#8C2A22' },
+      ];
+      const aging = BUCKETS.map(b => {
+        const list = unpaid.filter(s => b.test(daysLate(s)));
+        return { ...b, count: list.length, amount: sum(list) };
+      });
+      const maxAmt = Math.max(1, ...aging.map(a => a.amount));
+      document.getElementById('bpAging').innerHTML = aging.map(a => `
+        <div class="bp-aging-row">
+          <span class="lbl">${a.label}</span>
+          <span class="bar"><span style="width:${(a.amount / maxAmt) * 100}%;background:${a.color}"></span></span>
+          <span class="amt">${peso(a.amount)}<small>${plural(a.count, 'bill')}</small></span>
+        </div>`).join('') + `
+        <div class="bp-aging-total"><span>Total unpaid</span><span>${peso(sum(unpaid))}</span></div>`;
+
+      // ----- disconnection status -----
+      const statusCount = (name) => Object.values(acctStatus).filter(r => r.status === name).length;
+      const notScheduled = accounts(cut) - scheduled;
+      document.getElementById('bpDisc').innerHTML = `
+        <a class="bp-stat" href="admin_billing_upload.html?tab=cut"><span><span class="dot" style="background:#A33B34"></span>Waiting to be scheduled</span><b>${notScheduled}</b></a>
+        <a class="bp-stat" href="admin_billing_upload.html?tab=cut"><span><span class="dot" style="background:#C28A1A"></span>Scheduled</span><b>${statusCount('Disconnection Scheduled')}</b></a>
+        <a class="bp-stat" href="admin_billing_upload.html?tab=disconnected"><span><span class="dot" style="background:#7A1F1F"></span>Disconnected</span><b>${statusCount('Disconnected')}</b></a>`;
+
+      // ----- main table: three views -----
+      const acctCell = (s) => `<td><span class="acct-name">${esc(s.acct_name || '—')}</span><span class="acct-no">${esc(s.acct_no || '—')}</span></td>`;
+      const weekEnd = new Date(today); weekEnd.setDate(weekEnd.getDate() + 7);
+
+      const overdueList = unpaid.filter(s => daysLate(s) > 0).sort((a, b) => daysLate(b) - daysLate(a));
+      const dueList = unpaid
+        .filter(s => category(s) === 'current')
+        .filter(s => { const d = dayOf(s.due_date); return d && d <= weekEnd; })
+        .sort((a, b) => dayOf(a.due_date) - dayOf(b.due_date));
+      const paidList = rows.filter(s => isPaid(s) && s.paid_at).sort((a, b) => new Date(b.paid_at) - new Date(a.paid_at)).slice(0, 50);
+
+      billViews = {
+        overdue: {
+          list: overdueList,
+          head: '<th>Consumer</th><th>Month</th><th class="num">Amount</th><th>Due date</th><th class="num">Days late</th><th>Status</th>',
+          row: s => `${acctCell(s)}<td>${shortMonth(s.billing_year_month)}</td><td class="num">${peso(s.total_billed)}</td><td>${fmtDate(s.due_date)}</td><td class="num late">${daysLate(s)}</td><td>${pill(s)}</td>`,
+          empty: 'No overdue bills.',
+          foot: `${plural(overdueList.length, 'overdue bill')} · ${peso(sum(overdueList))} unpaid`,
+          link: 'admin_billing_upload.html?tab=overdue',
+        },
+        due: {
+          list: dueList,
+          head: '<th>Consumer</th><th>Month</th><th class="num">Amount</th><th>Due date</th><th>Status</th>',
+          row: s => `${acctCell(s)}<td>${shortMonth(s.billing_year_month)}</td><td class="num">${peso(s.total_billed)}</td><td>${dayOf(s.due_date).getTime() === today.getTime() ? '<b>Today</b>' : fmtDate(s.due_date)}</td><td>${pill(s)}</td>`,
+          empty: 'No bills are due this week.',
+          foot: `${plural(dueList.length, 'bill')} due by ${fmtDate(weekEnd)} · ${peso(sum(dueList))}`,
+          link: 'admin_billing_upload.html?tab=current',
+        },
+        paid: {
+          list: paidList,
+          head: '<th>Consumer</th><th>Month</th><th class="num">Amount paid</th><th>Date paid</th><th>OR No.</th>',
+          row: s => `${acctCell(s)}<td>${shortMonth(s.billing_year_month)}</td><td class="num">${peso(s.total_billed)}</td><td>${fmtDate(s.paid_at)}</td><td>${esc(s.or_number || '—')}</td>`,
+          empty: 'No payments recorded yet.',
+          foot: `${plural(paidList.length, 'recent payment')}`,
+          link: 'admin_billing_upload.html?tab=settled',
+        },
+      };
+      setText('nOverdue', overdueList.length);
+      setText('nDue', dueList.length);
+      setText('nPaid', paidList.length);
+
+      let saved = null;
+      try { saved = localStorage.getItem(BILL_VIEW_KEY); } catch (e) {}
+      showBillView(billViews[saved] ? saved : 'overdue');
+    }
+
+    function showBillView(name) {
+      const v = billViews && billViews[name];
+      if (!v) return;
+      document.querySelectorAll('.bp-seg [data-view]').forEach(b => {
+        const on = b.dataset.view === name;
+        b.classList.toggle('is-active', on);
+        b.setAttribute('aria-selected', String(on));
+      });
+      document.getElementById('bpHead').innerHTML = `<tr>${v.head}</tr>`;
+      const cols = (v.head.match(/<th/g) || []).length;
+      document.getElementById('bpBody').innerHTML = v.list.length
+        ? v.list.map(s => `<tr data-acct="${esc(s.acct_no || '')}" title="Open in Billing Statements">${v.row(s)}</tr>`).join('')
+        : `<tr><td class="bp-empty" colspan="${cols}">${v.empty}</td></tr>`;
+      setText('bpFootText', v.foot);
+      document.getElementById('bpFootLink').href = v.link;
+      document.querySelector('.bp-table-wrap').scrollTop = 0;
+      try { localStorage.setItem(BILL_VIEW_KEY, name); } catch (e) {}
+    }
+
+    // Table view buttons, and clicking a row opens that account in Billing Statements
+    document.querySelector('.bp-seg').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-view]');
+      if (b) showBillView(b.dataset.view);
+    });
+    document.getElementById('bpBody').addEventListener('click', (e) => {
+      const tr = e.target.closest('tr[data-acct]');
+      if (tr) window.location.href = 'admin_billing_upload.html?q=' + encodeURIComponent(tr.dataset.acct);
+    });
+
     // ---------- Role-based view ----------
     // Shows only the cards, buttons and map pins that this admin's role may use.
     // Hiding is the first layer; the database rules (RLS) are still needed for real security.
@@ -1450,6 +1874,13 @@
       dashRole = await requireAdmin(_supabase);   // not logged in / not an admin → login page
       if (!dashRole) return;
       hideForRole();
+      if (dashRole === 'billing') {
+        setText('dashSubtitle', 'Billing and collections — ZAMSURECO II');
+        document.querySelector('.bill-panel').classList.add('is-shown');
+        document.querySelector('.dash-wrap').classList.add('is-billing');
+        loadBillingDashboard();
+        return;   // the map and the other panels are hidden for Billing staff
+      }
       loadKpis();
       loadGrid();
       if (canSee('admin,cdmr,technical')) loadPoles();   // CDMR needs poles for new connections                       // poles first
